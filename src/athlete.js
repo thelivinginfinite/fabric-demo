@@ -57,27 +57,6 @@ function geometryFor(data, [, vertices, count, offset]) {
   return g
 }
 
-// Warp all facial layers together so enlarged eyes and lashes stay aligned.
-function styleFace(geometry, name) {
-  const p = geometry.attributes.position
-  const smooth = THREE.MathUtils.smoothstep
-  for (let i = 0; i < p.count; i++) {
-    let x = p.getX(i), y = p.getY(i), z = p.getZ(i)
-    if (y < 1.505 || z < .13) continue
-    const side = Math.sign(x)
-    const dx = Math.abs(x) - .032, dy = y - 1.635
-    const eye = Math.exp(-((dx / .027) ** 2 + (dy / .020) ** 2)) * smooth(z,.16,.19)
-    const jaw = smooth(y,1.505,1.55) * (1 - smooth(y,1.565,1.62))
-    x *= 1 - jaw * .19
-    x += side * dx * .55 * eye
-    y += (dy * .76 + dx * .105 - .002) * eye
-    z -= .009 * smooth(z,.217,.246) * (1 - smooth(Math.abs(x),.005,.028))
-    if (name === 'Eyes') z -= .002
-    if (name === 'Brow') y = 1.652 + (y - 1.652) * .71
-    p.setXYZ(i,x,y,z)
-  }
-}
-
 // Model the retained solid as a chain of compressible lobes. Their pressure
 // spreads over the seat panel before skinning, including the shadow mesh.
 function seatPanel(mesh) {
@@ -141,7 +120,6 @@ function makeRig(scene, data, kit, materials) {
   for (const info of kit.meshes) {
     const name = info[0]
     const mesh = new THREE.SkinnedMesh(geometryFor(data, info), materials[name])
-    if (['Top','Brow','Eyes','Lash'].includes(name)) styleFace(mesh.geometry, name)
     group.add(mesh)
     mesh.bind(rig)
     mesh.frustumCulled = false

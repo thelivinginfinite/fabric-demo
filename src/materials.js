@@ -39,9 +39,6 @@ const top = `
   vec3 skin = mix(vec3(.59,.32,.19), diffuseColor.rgb * vec3(.91,.75,.66),smoothstep(.25,.95,diffuseColor.a));
   skin *= 1. - .18*hem(edge,.004);
   skin *= .74+.26*smoothstep(1.061,1.09,y+step(.24,x));
-  float face=smoothstep(1.513,1.555,y)*smoothstep(.145,.19,z);
-  float blush=exp(-pow(abs(x-.043)/.022,2.)-pow(abs(y-1.608)/.012,2.));
-  skin=mix(skin,skin*.49+vec3(.41,.222,.163)-vec3(.0,.068,.038)*blush,face);
   diffuseColor.rgb=mix(skin,dye,jersey);
   diffuseColor.a=1.;
 `
@@ -235,21 +232,6 @@ export async function makeMaterials() {
       diffuseColor.rgb=vec3(.076,.085,.107)+vec3(1.06,1.13,1.21)*strand;
     `,
     )
-  }
-  materials.Eyes.onBeforeCompile = s => {
-    s.vertexShader = 'varying vec3 eyePoint;\n' + s.vertexShader.replace(
-      '#include <begin_vertex>', '#include <begin_vertex>\n eyePoint=position;')
-    s.fragmentShader = 'varying vec3 eyePoint;\n' + s.fragmentShader.replace('#include <color_fragment>', `
-      vec2 q=vec2(abs(eyePoint.x)-.032,eyePoint.y-1.634)/vec2(.011,.013);
-      float r=length(q);
-      vec3 iris=mix(vec3(.025,.35,.40),vec3(.012,.024,.063),smoothstep(-.8,.35,q.y));
-      iris*=smoothstep(.36,.51,r)*(1.-smoothstep(.76,.98,r));
-      diffuseColor.rgb=mix(iris,vec3(.78,.754,.73),smoothstep(.95,1.03,r));
-      diffuseColor.rgb*=1.-.72*smoothstep(.18,.62,q.y);
-      q.x*=sign(eyePoint.x);
-      diffuseColor.rgb+=vec3(1.45)*(1.-smoothstep(.15,.225,length(q-vec2(-.31,.32))));
-      diffuseColor.rgb+=vec3(.75)*(1.-smoothstep(.06,.13,length(q-vec2(.39,-.42))));
-    `)
   }
   materials.Shoes.onBeforeCompile = (s) => {
     s.fragmentShader = s.fragmentShader.replace(
