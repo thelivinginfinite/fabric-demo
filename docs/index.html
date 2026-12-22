@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f3f7fa" />
+    <title>FluxLab · Incontinence Simulator</title>
+    <link rel="icon" href="./flux.svg" />
+    <script type="module" crossorigin src="./assets/index-BBt4O_iT.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/three-core-C29EN9cM.js">
+    <link rel="modulepreload" crossorigin href="./assets/three-renderer-BYQNWmQO.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-V6eOHTvN.css">
+  </head>
+  <body>
+    <header>
+      <div class="brand"><img src="./flux.svg" alt="" />Flux<span>Lab</span></div>
+      <h1>Incontinence Simulator</h1>
+      <div class="toolbar">
+        <div class="status"><i></i><span>Live</span></div>
+        <time id="elapsed">00:00</time>
+        <button
+          id="pause"
+          class="icon"
+          title="Pause simulation (Space)"
+          aria-label="Pause simulation"
+        ></button>
+        <div class="speed">
+          <button
+            aria-expanded="false"
+            aria-controls="rates"
+            class="compact"
+            id="speed"
+            title="Playback speed"
+          >
+            <span>1×</span><i data-icon="chevron-down"></i>
+          </button>
+          <div class="popover" id="rates" hidden></div>
+        </div>
+        <span class="separator"></span>
+        <button id="reset" class="compact" title="Reset simulation" aria-label="Reset simulation">
+          <i data-icon="rotate-ccw"></i><span>Reset</span>
+        </button>
+        <button id="help" class="icon" title="Simulation guide" aria-label="Simulation guide">
+          <i data-icon="circle-help"></i>
+        </button>
+      </div>
+    </header>
+    <main>
+      <div id="stage">
+        <canvas id="scene" aria-label="3D athlete. Drag to rotate the camera, scroll to zoom."></canvas>
+        <div id="loading" role="status">Loading athlete…</div>
+        <div class="view-hint"><i data-icon="orbit"></i>Drag to rotate<span></span>Scroll to zoom</div>
+        <div class="camera dock">
+          <button class="icon" id="zoom-out" title="Zoom out" aria-label="Zoom out">
+            <i data-icon="minus"></i>
+          </button>
+          <button class="icon" id="zoom-in" title="Zoom in" aria-label="Zoom in">
+            <i data-icon="plus"></i>
+          </button>
+          <span class="separator"></span>
+          <button
+            class="icon"
+            id="floor"
+            title="Inspect runoff"
+            aria-pressed="false"
+            aria-label="Inspect runoff"
+          >
+            <i data-icon="waves"></i>
+          </button>
+          <button class="icon" id="home" title="Reset camera" aria-label="Reset camera">
+            <i data-icon="locate"></i>
+          </button>
+          <button class="icon" id="expand" title="Focus mode" aria-label="Focus mode" aria-pressed="false">
+            <i data-icon="maximize"></i>
+          </button>
+        </div>
+        <nav class="dock" aria-label="Activity" id="motions"></nav>
+      </div>
+      <div class="side setup">
+        <section>
+          <h2>
+            <i data-icon="layers"></i>Product
+            <button
+              id="overlay"
+              class="icon"
+              aria-pressed="false"
+              title="Show product overlay"
+              aria-label="Show product overlay"
+            >
+              <i data-icon="eye"></i>
+            </button>
+          </h2>
+          <div id="products" aria-label="Incontinence product" role="group"></div>
+        </section>
+        <section>
+          <h2><i data-icon="droplets"></i>Fluid release</h2>
+          <div class="switch" role="group" aria-label="Fluid type">
+            <button data-fluid="bladder" aria-pressed="true">Urine</button>
+            <button data-fluid="bowel" aria-pressed="false">Stool</button>
+          </div>
+          <div class="row volume">
+            <label for="amount">Volume</label>
+            <output for="amount" id="dose"></output>
+          </div>
+          <input type="range" id="amount" min="0" max="375" value="250" />
+          <button id="release"><i data-icon="droplet"></i><span>Trigger release</span></button>
+        </section>
+      </div>
+      <div class="side results">
+        <section>
+          <h2><i data-icon="activity"></i>Body fullness</h2>
+          <div id="organs"></div>
+        </section>
+        <section>
+          <h2><i data-icon="chart-column"></i>Live results</h2>
+          <div class="row saturation">Saturation <output id="percent">0%</output></div>
+          <div class="gauge"><div></div></div>
+          <dl>
+            <div>
+              <dt><i data-icon="shield-check"></i>Retained</dt>
+              <dd id="retained"></dd>
+            </div>
+            <div>
+              <dt><i data-icon="shirt"></i>On fabric</dt>
+              <dd id="fabric"></dd>
+            </div>
+            <div>
+              <dt><i data-icon="waves"></i>Runoff</dt>
+              <dd id="runoff"></dd>
+            </div>
+          </dl>
+        </section>
+      </div>
+    </main>
+
+    <dialog aria-labelledby="guide-title">
+      <h2 id="guide-title">
+        <img src="./flux.svg" alt="" />Simulation guide
+        <button id="close" class="icon" aria-label="Close"><i data-icon="x"></i></button>
+      </h2>
+      <p>
+        Choose a product and an activity. Switching products starts a clean test with the initial fullness
+        levels.
+      </p>
+      <p>
+        Set the bladder and bowel sliders, select urine or liquid stool, then choose a volume. Use
+        <b>Trigger release</b> to test how much the product retains. You can stop a release early or change
+        movements while fluid is flowing.
+      </p>
+      <p>
+        <b>Saturation</b> shows how much of the product’s capacity is used. The remaining liquid wets the
+        pants or runs off. Fast flow and movement can cause leakage before the product is full.
+      </p>
+      <p>
+        Use the eye icon to see a color overlay of the product and its wet core. The wave icon moves the
+        camera down to the floor. Drag to orbit and scroll or pinch to zoom.
+      </p>
+      <p>
+        Press <kbd>Space</kbd> to pause, <kbd>1</kbd>–<kbd>5</kbd> to change activities and <kbd>Esc</kbd> to
+        leave focus mode.
+      </p>
+      <p class="note">
+        Illustrative simulation only. The fluid properties, organ volumes and product capacities are test
+        assumptions. They do not predict individual outcomes or represent verified product ratings.
+      </p>
+    </dialog>
+  </body>
+</html>

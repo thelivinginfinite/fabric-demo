@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 156 130" width="156" height="130">
+  <title>Reusable protective underwear</title>
+  <defs>
+    <radialGradient id="shadow">
+      <stop stop-color="#203e5b" stop-opacity=".29"/>
+      <stop offset="1" stop-color="#315171" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="lining" x2=".16" y2="1">
+      <stop stop-color="#7d9cad"/>
+      <stop offset=".3" stop-color="#9db7c7"/>
+      <stop offset=".93" stop-color="#415d78"/>
+    </linearGradient>
+    <linearGradient id="inside" x1="0" y1=".7" x2=".55" y2=".15">
+      <stop stop-color="#aac3d3"/>
+      <stop offset=".56" stop-color="#6989a1"/>
+      <stop offset=".9" stop-color="#364f69"/>
+    </linearGradient>
+    <radialGradient id="shell" cx=".34" cy=".36" r=".73">
+      <stop stop-color="#e4f7ff"/>
+      <stop offset=".42" stop-color="#c1dfed"/>
+      <stop offset=".71" stop-color="#9fc3d7"/>
+      <stop offset=".93" stop-color="#7ba0b7"/>
+      <stop offset="1" stop-color="#63859b"/>
+    </radialGradient>
+    <linearGradient id="band" x2="1" y2=".04">
+      <stop stop-color="#678ba4"/>
+      <stop offset=".18" stop-color="#a8cbdd"/>
+      <stop offset=".39" stop-color="#b4d8e7"/>
+      <stop offset=".77" stop-color="#87b0c8"/>
+      <stop offset="1" stop-color="#547992"/>
+    </linearGradient>
+    <linearGradient id="leg" x2="1" y2=".02">
+      <stop stop-color="#85a9bf"/>
+      <stop offset=".29" stop-color="#acceDF"/>
+      <stop offset=".52" stop-color="#ceebf6"/>
+      <stop offset=".91" stop-color="#7b9fb6"/>
+      <stop offset="1" stop-color="#5c8098"/>
+    </linearGradient>
+    <linearGradient id="side">
+      <stop stop-color="#c1e0f0" stop-opacity="0"/>
+      <stop offset=".65" stop-color="#426a88" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#2d5169" stop-opacity=".42"/>
+    </linearGradient>
+    <pattern id="knit" width="3" height="3" patternUnits="userSpaceOnUse">
+      <path d="M0 0 1.5 2 3 0" fill="none" stroke="#7197ad" stroke-width=".65"/>
+    </pattern>
+    <path id="body" d="M16 27C18 43 107 45 135 30L139 24C141 36 151 49 151 71 131 64 99 85 84 115Q72 120 55 116C47 95 25 65 6 69 6 54 11 41 16 27Z"/>
+    <path id="legLine" d="M6 69C25 65 47 95 55 116Q72 120 84 115C99 85 131 64 151 71"/>
+    <clipPath id="clip"><use href="#body"/></clipPath>
+  </defs>
+  <ellipse fill="url(#shadow)" cx="77" cy="119" rx="59" ry="9"/>
+  <path d="M16 27C16 10 75 5 111 11 133 15 139 18 139 24L128 51 26 53Z" fill="url(#lining)" stroke="#7592a8" stroke-width="1.6"/>
+  <path d="M16 27C16 10 75 5 111 11 133 15 139 18 139 24" fill="none" stroke="#b9dae7" stroke-width="2"/>
+  <path d="M16 40C16 25 77 18 114 24Q134 27 135 32" stroke="#556e85" stroke-width="1.5" fill="none"/>
+  <path d="M6 69Q9 81 20 91 40 109 55 116L84 115C105 108 148 86 151 71L132 47 13 42Z" fill="url(#inside)" stroke="#638399"/>
+  <path d="M8 73Q20 97 56 113M84 113C111 102 136 89 149 73" fill="none" stroke="#c1d7e3" stroke-width="2"/>
+  <use href="#body" fill="url(#shell)" stroke="#6d93a8" stroke-width="1.6"/>
+  <g clip-path="url(#clip)">
+    <use href="#body" fill="url(#knit)" opacity=".23"/>
+    <path d="M126 28Q136 46 134 79H159V26Z" fill="url(#side)"/>
+    <path d="M126 32Q133 49 133 73" fill="none" stroke="#5d839b" stroke-width="1.4"/>
+    <path d="M124 32Q131 49 131 73" fill="none" stroke="#d3e8ee" stroke-width="1.5" stroke-dasharray="2 1"/>
+    <use href="#legLine" fill="none" stroke="#7299ae" stroke-width="15"/>
+    <use href="#legLine" fill="none" stroke="#e4f4f8" stroke-width="13.5"/>
+    <use href="#legLine" fill="none" stroke="url(#leg)" stroke-width="11"/>
+    <use href="#legLine" fill="none" stroke="#5c7f95" stroke-width="2"/>
+    <path d="M43 84Q62 88 93 82" stroke="#96b8cb" fill="none" stroke-width="1.3" stroke-dasharray="2 1.5"/>
+  </g>
+  <path d="M16 26C18 44 135 43 139 23L142 37C136 53 29 62 13 40Z" fill="url(#band)" stroke="#64889f" stroke-width="1.5"/>
+  <path d="M16 26C18 44 135 43 139 23" fill="none" stroke="#e1f8ff" stroke-width="2"/>
+  <path d="M13 38C29 60 136 51 142 35" fill="none" stroke="#daeff7" stroke-width="1.1" stroke-dasharray="2 1"/>
+  <path d="M55 45Q63 49 71 42 65 51 55 45" fill="#478b9b"/>
+</svg>

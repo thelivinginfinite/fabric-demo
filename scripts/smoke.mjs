@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright-core'
+import { preview } from 'vite'
+
+const server = await preview({ preview: { host: '127.0.0.1', port: 0, open: false } })
+let browser
+try {
+  browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome', headless: true })
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text())
+  })
+  await page.goto(server.resolvedUrls.local[0])
+  await page.waitForSelector('#loading', { state: 'hidden' })
+  const value = async (id) => Number(await page.locator(id).getAttribute('data-amount'))
+  const set = async (selector, value) =>
+    page.locator(selector).evaluate((el, n) => {
+      el.value = n
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+    }, value)
+  const wait = async () => page.waitForFunction(() => !document.querySelector('#release.stop'))
+  const click = (selector) => page.locator(selector).click()
+  await click('#speed')
+  await click('[data-rate="2"]')
+  await click('#release')
+  await page.waitForFunction(() => Number(document.querySelector('#runoff').dataset.amount) > 0)
+  await click('#pause')
+  const frozen = await page.locator('#bladder').inputValue()
+  await page.waitForTimeout(320)
+  assert.equal(await page.locator('#bladder').inputValue(), frozen)
+  await click('#floor')
+  await click('#pause')
+  await wait()
+  assert.equal(await value('#retained'), 120)
+  assert.equal(await page.locator('#bladder').inputValue(), '125')
+  await click('#home')
+  await click('#overlay')
+  for (const activity of ['walk', 'run', 'jump', 'squat', 'stand']) {
+    const target = '[data-motion="' + activity + '"]'
+    await click(target)
+    assert.equal(await page.locator(target).getAttribute('aria-pressed'), 'true')
+    await page.waitForTimeout(260)
+  }
+  for (const product of ['pad', 'brief', 'pullup']) {
+    await click('[data-product="' + product + '"]')
+    assert.equal(await value('#retained'), 0)
+    assert.equal(await value('#runoff'), 0)
+  }
+  await click('[data-fluid="bowel"]')
+  await set('#bowel', 220)
+  await set('#amount', 40)
+  await click('#release')
+  await wait()
+  assert.equal(await page.locator('#bowel').inputValue(), '180')
+  assert.ok((await value('#retained')) > 0)
+  await click('#expand')
+  assert.equal(await page.locator('.setup').isVisible(), false)
+  await page.keyboard.press('Escape')
+  await click('#reset')
+  assert.equal(await page.locator('#bladder').inputValue(), '375')
+  assert.equal(await value('#fabric'), 0)
+  assert.equal(await page.locator('#overlay').getAttribute('aria-pressed'), 'false')
+  await click('#help')
+  await click('#close')
+  for (const [width, height] of [
+    [1280, 720],
+    [1024, 768],
+    [820, 1100],
+    [390, 844],
+    [320, 640],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await page.waitForTimeout(200)
+    const layout = await page.evaluate(() => ({
+      tooWide: document.documentElement.scrollWidth > innerWidth,
+      overlap: [...document.querySelectorAll('section')].some((el) => el.scrollHeight > el.clientHeight + 1),
+      hiddenControls: [...document.querySelectorAll('button:not([hidden])')]
+        .filter((el) => {
+          const rc = el.getBoundingClientRect()
+          if (!rc.width || rc.top > innerHeight || rc.bottom > innerHeight) return false
+          return !el.contains(document.elementFromPoint(rc.left + rc.width / 2, rc.top + rc.height / 2))
+        })
+        .map((el) => el.id || el.innerText),
+    }))
+    assert.deepEqual(
+      layout,
+      { tooWide: false, overlap: false, hiddenControls: [] },
+      'Unexpected layout at ' + width + 'px: ' + JSON.stringify(layout),
+    )
+  }
+  assert.deepEqual(errors, [])
+  console.log(
+    'Browser checks passed for release, pause, reset, product, motion, camera, fullness and layout.',
+  )
+} finally {
+  await browser?.close()
+  server.httpServer.close()
+}

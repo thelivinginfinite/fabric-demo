@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 156 130" width="156" height="130">
+  <title>Protective brief with adjustable tabs</title>
+  <defs>
+    <radialGradient id="shadow">
+      <stop stop-color="#203e5b" stop-opacity=".32"/>
+      <stop offset="1" stop-color="#315171" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="inside" x2=".1" y2=".92">
+      <stop stop-color="#b6cfdc"/>
+      <stop offset=".26" stop-color="#7795ab"/>
+      <stop offset=".6" stop-color="#48647b"/>
+      <stop offset=".98" stop-color="#a1bdcf"/>
+    </linearGradient>
+    <radialGradient id="shell" cx=".29" cy=".4" r=".74">
+      <stop stop-color="white"/>
+      <stop offset=".44" stop-color="#f0f8fd"/>
+      <stop offset=".71" stop-color="#d0e1ed"/>
+      <stop offset=".95" stop-color="#8aabc1"/>
+      <stop offset="1" stop-color="#7093a9"/>
+    </radialGradient>
+    <radialGradient id="pad" cx=".39" cy=".48" r=".6">
+      <stop stop-color="#fff"/>
+      <stop offset=".7" stop-color="#ebf3fa"/>
+      <stop offset=".91" stop-color="#cddfea"/>
+      <stop offset="1" stop-color="#9ab4ca"/>
+    </radialGradient>
+    <linearGradient id="wing" x1="0" y1=".27" x2=".96" y2=".49">
+      <stop stop-color="#adcadb"/>
+      <stop offset=".3" stop-color="#d4e7f3"/>
+      <stop offset=".66" stop-color="#b3d0e3"/>
+      <stop offset="1" stop-color="#7799b1"/>
+    </linearGradient>
+    <linearGradient id="tab" x1=".1" x2=".92" y2=".24">
+      <stop stop-color="#4896bc"/>
+      <stop offset=".36" stop-color="#7cc1df"/>
+      <stop offset=".68" stop-color="#8ac8e4"/>
+      <stop offset="1" stop-color="#4993b7"/>
+    </linearGradient>
+    <linearGradient id="legBand">
+      <stop stop-color="#98b6c7"/>
+      <stop offset=".22" stop-color="#f7fcff"/>
+      <stop offset=".39" stop-color="#abc4d3"/>
+      <stop offset=".57" stop-color="#d7e7f1"/>
+      <stop offset="1" stop-color="#9cbbcc"/>
+    </linearGradient>
+    <pattern id="quilt" width="9" height="13" patternUnits="userSpaceOnUse">
+      <path d="M0 6.5 4.5 0 9 6.5 4.5 13Z" fill="none" stroke="#82a3bb" stroke-width="1"/>
+    </pattern>
+    <pattern id="weave" width="3" height="3" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r=".8" fill="#91b0c7"/>
+    </pattern>
+    <path id="wings" d="M12 19 9 48 5 77 28 82 35 35ZM140 16 142 33 150 72 115 80 109 29Z"/>
+    <path id="front" d="M21 29Q59 39 118 26L111 70Q93 87 91 110C90 126 50 125 45 116 43 104 28 87 23 79Z"/>
+    <path id="leg" d="M9 78C32 75 40 100 45 113M91 113C98 90 115 72 147 73"/>
+    <path id="latch" d="M0 3Q0 0 4 0H32Q35 0 35 3V10Q35 14 32 14H4Q0 14 0 11Z"/>
+    <g id="strap">
+      <use href="#latch" fill="#476579" y="2" opacity=".5"/>
+      <use href="#latch" fill="url(#tab)" stroke="#4c89aa" stroke-width="1"/>
+      <path d="M3 2V12M6 2V12M9 2V12" stroke="#c1e8f8" stroke-width="1"/>
+      <path d="M13 2V12" stroke="#3680a4" stroke-width="1"/>
+      <path d="M15 2H32" stroke="#bcf0ff" stroke-width="1"/>
+    </g>
+  </defs>
+  <ellipse fill="url(#shadow)" cx="73" cy="121" rx="65" ry="8"/>
+  <path fill="url(#inside)" stroke="#7193a9" stroke-width="1.5" d="M12 19C22 4 121 1 140 16L150 72C138 91 104 111 82 118L50 118Q18 106 5 77Z"/>
+  <path d="M12 19C22 4 121 1 140 16" stroke="#d9edf6" stroke-width="3" fill="none" stroke-dasharray="3 1"/>
+  <path d="M14 27C27 13 119 9 139 23" stroke="#688ba0" stroke-width="1.5" fill="none"/>
+  <path d="M8 79Q30 107 48 112M90 112Q131 93 148 74" stroke="#deedf4" stroke-width="4" fill="none" stroke-dasharray="2 1"/>
+  <path d="M12 19C41 31 123 26 140 16L150 72C115 72 105 96 91 116 81 125 53 122 45 116 35 102 28 75 5 77Z" fill="url(#shell)" stroke="#84a2b7" stroke-width="1.5"/>
+  <use href="#wings" fill="url(#wing)" stroke="#7296ae" stroke-width="1.3"/>
+  <use href="#wings" fill="url(#weave)"/>
+  <use href="#front" fill="url(#pad)" stroke="#89a7bd" stroke-width="1.4"/>
+  <use href="#front" fill="url(#quilt)" opacity=".32"/>
+  <path d="M26 35Q59 44 115 32L108 68Q65 76 27 69Z" fill="url(#shell)" stroke="#b3ccd9" stroke-width="1.2"/>
+  <path d="M48 76C56 83 53 113 66 113 82 113 77 85 86 75" fill="none" stroke="#cadfe9" stroke-width="2"/>
+  <path d="M62 44Q61 66 66 107" fill="none" stroke="#77bcc3" stroke-width="2.8"/>
+  <path d="M120 29 127 69M18 33 15 71" fill="none" stroke="#7c9eb2" stroke-width="2" stroke-dasharray="2 2"/>
+  <path d="M13 20C41 31 123 26 139 16" fill="none" stroke="#f1fdff" stroke-width="2"/>
+  <path d="M13 25Q77 37 139 21" fill="none" stroke="#89a9bc" stroke-width="1" stroke-dasharray="2 1"/>
+  <use href="#leg" fill="none" stroke="#7696af" stroke-width="10"/>
+  <use href="#leg" fill="none" stroke="url(#legBand)" stroke-linecap="round" stroke-width="9"/>
+  <use href="#leg" fill="none" stroke="#7e9cb1" stroke-width="9" stroke-dasharray="1.8 2.5" opacity=".9"/>
+  <use href="#strap" transform="translate(81 38) rotate(-9)"/>
+  <use href="#strap" transform="translate(80 59) rotate(-7)"/>
+  <use href="#strap" transform="translate(44 41) rotate(8) scale(-.75 1)"/>
+  <use href="#strap" transform="translate(43 61) rotate(7) scale(-.8 1)"/>
+</svg>
