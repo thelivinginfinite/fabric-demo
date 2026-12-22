@@ -36,6 +36,7 @@ try {
   assert.equal(await value('#retained'), 120)
   assert.equal(await page.locator('#bladder').inputValue(), '125')
   await click('#home')
+  await set('#severity', 0)
   await click('#overlay')
   for (const activity of ['walk', 'run', 'jump', 'squat', 'stand']) {
     const target = '[data-motion="' + activity + '"]'
@@ -64,6 +65,10 @@ try {
   assert.equal(await page.locator('#overlay').getAttribute('aria-pressed'), 'false')
   await click('#help')
   await click('#close')
+  await set('#severity', 100)
+  await click('[data-motion="run"]')
+  await page.waitForFunction(() => Number(document.querySelector('#bladder').value) < 375)
+  await click('#reset')
   for (const [width, height] of [
     [1280, 720],
     [1024, 768],

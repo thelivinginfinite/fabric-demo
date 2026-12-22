@@ -6,10 +6,10 @@
     <meta name="theme-color" content="#f3f7fa" />
     <title>FluxLab · Incontinence Simulator</title>
     <link rel="icon" href="./flux.svg" />
-    <script type="module" crossorigin src="./assets/index-BBt4O_iT.js"></script>
+    <script type="module" crossorigin src="./assets/index-ChNa-SKK.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/three-core-C29EN9cM.js">
     <link rel="modulepreload" crossorigin href="./assets/three-renderer-BYQNWmQO.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-V6eOHTvN.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-DBM2TpYh.css">
   </head>
   <body>
     <header>
@@ -93,7 +93,9 @@
           <div id="products" aria-label="Incontinence product" role="group"></div>
         </section>
         <section>
-          <h2><i data-icon="droplets"></i>Fluid release</h2>
+          <h2><i data-icon="droplets"></i>Release controls</h2>
+          <div class="row"><label for="severity">Severity</label><output id="level" for="severity"></output></div>
+          <input type="range" id="severity" aria-label="Incontinence severity" min="0" max="100" value="55" />
           <div class="switch" role="group" aria-label="Fluid type">
             <button data-fluid="bladder" aria-pressed="true">Urine</button>
             <button data-fluid="bowel" aria-pressed="false">Stool</button>
@@ -143,13 +145,15 @@
         levels.
       </p>
       <p>
-        Set the bladder and bowel sliders, select urine or liquid stool, then choose a volume. Use
+          Movement automatically triggers releases from both reservoirs. Severity controls frequency and
+          amount. Set it to zero for manual tests. For a manual release, select urine or stool and choose a volume. Use
         <b>Trigger release</b> to test how much the product retains. You can stop a release early or change
         movements while fluid is flowing.
       </p>
       <p>
         <b>Saturation</b> shows how much of the product’s capacity is used. The remaining liquid wets the
-        pants or runs off. Fast flow and movement can cause leakage before the product is full.
+          pants or runs off. Retained includes the solid stool held inside the clothing, which deforms the seat
+          without filling the liquid core. Drag to a rear view to inspect the fabric.
       </p>
       <p>
         Use the eye icon to see a color overlay of the product and its wet core. The wave icon moves the

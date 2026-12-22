@@ -23,7 +23,8 @@ Open the local Vite URL in a WebGL 2 browser. The app uses local assets and make
 1. Start with **Underwear** and press **Trigger release**. The 250 mL preset exceeds the 120 mL core capacity. The displayed volumes settle near 120 mL retained, 9 mL on fabric and 121 mL runoff while standing.
 2. Use the eye icon to show the product and its wet core over the clothing. Choose **Run** or **Squat** to test a change in activity. Drag to orbit or pinch to zoom. The wave button brings the camera down to the floor.
 3. Select another product to start clean at the default fullness levels. Leave the motion unchanged for a direct comparison. With **Brief** and **Stand**, the same 250 mL release fits inside the 450 mL core.
-4. Use the two organ sliders to refill or reduce the reservoirs, select urine or liquid stool and adjust volume. Multiple releases accumulate on the same product. **Reset** restores the initial test.
+4. Set **Severity** to control exertion-triggered releases from both reservoirs. Activity, fullness and severity determine when a release occurs. Standing prevents new automatic events. Zero severity enables manual-only testing.
+5. For a manual test, select urine or stool and adjust volume. The bowel preset holds 72% of the dose as solid material inside the clothing and routes the rest through the liquid model. Rotate to the side to inspect the fabric. Hover over the retained value for the split. **Reset** restores the initial test.
 
 The number keys 1–5 select stand, walk, run, jump and squat. Space pauses or resumes, and Escape leaves focus mode. Camera controls remain active while paused.
 
@@ -35,7 +36,7 @@ The number keys 1–5 select stand, walk, run, jump and squat. Space pauses or r
 - `src/runoff.js` emits liquid parcels with momentum, gravity and approximate tapered leg and shoe collisions. They form continuous jets, separate droplets and splashes. A 2.24 m square depth grid tracks spreading and ripples. Runoff includes liquid still in the air.
 - `src/anatomy.js` renders the bladder and bowel on separate 3D canvases. The illustrations respond to changes in remaining volume.
 
-This is an illustrative real-time model. Product capacities, tissue geometry, flow rates, material responses and exercise loads are assumptions for visual comparison. The model does not predict an individual's continence, verify commercial product performance or solve full three-dimensional fluid and textile mechanics. The bowel channel represents liquid stool. There is no solid-body stool model or evaporation.
+This is an illustrative real-time model. Product capacities, tissue geometry, solid fraction, flow rates, material responses and exercise loads are assumptions for visual comparison. A compressible pressure profile deforms the seat mesh with movement and solid volume. The model does not simulate solid escape, evaporation or full fluid and textile mechanics. It does not predict individual continence or verify commercial product performance.
 
 ## Assets
 

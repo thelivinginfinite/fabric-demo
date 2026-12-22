@@ -461,7 +461,7 @@ input[type='range']:disabled {
   cursor: default;
 }
 #amount {
-  margin-top: -8px;
+  margin-top: -2px;
 }
 #release {
   height: 45px;

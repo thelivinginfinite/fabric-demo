@@ -57,6 +57,68 @@ function geometryFor(data, [, vertices, count, offset]) {
   return g
 }
 
+// Warp all facial layers together so enlarged eyes and lashes stay aligned.
+function styleFace(geometry, name) {
+  const p = geometry.attributes.position
+  const smooth = THREE.MathUtils.smoothstep
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+    if (y < 1.505 || z < .13) continue
+    const side = Math.sign(x)
+    const dx = Math.abs(x) - .032, dy = y - 1.635
+    const eye = Math.exp(-((dx / .027) ** 2 + (dy / .020) ** 2)) * smooth(z,.16,.19)
+    const jaw = smooth(y,1.505,1.55) * (1 - smooth(y,1.565,1.62))
+    x *= 1 - jaw * .19
+    x += side * dx * .55 * eye
+    y += (dy * .76 + dx * .105 - .002) * eye
+    z -= .009 * smooth(z,.217,.246) * (1 - smooth(Math.abs(x),.005,.028))
+    if (name === 'Eyes') z -= .002
+    if (name === 'Brow') y = 1.652 + (y - 1.652) * .71
+    p.setXYZ(i,x,y,z)
+  }
+}
+
+// Model the retained solid as a chain of compressible lobes. Their pressure
+// spreads over the seat panel before skinning, including the shadow mesh.
+function seatPanel(mesh) {
+  const g = mesh.geometry, p = g.attributes.position
+  const rest = p.array.slice()
+  const panel = []
+  for (let i = 0; i < p.count; i++) {
+    if (Math.abs(p.getX(i)) < .16 && p.getY(i) > .69 && p.getY(i) < 1.03 && p.getZ(i) < .115)
+      panel.push(i)
+  }
+  let last = 0, shift = 0, compression = 0
+  return (state, dt) => {
+    const volume = state.solid
+    if (!volume && !last) return
+    const speed = {stand:0, walk:5.45, run:9.5, jump:4.13, squat:2.85}[state.motion]
+    const phase = speed * state.time
+    const follow = 1 - Math.exp(-dt * 12)
+    shift += (Math.sin(phase) * .011 - shift) * follow
+    compression += ((1 - Math.cos(phase)) * (state.motion === 'squat' ? .22 : .09) - compression) * follow
+    const scale = Math.cbrt(Math.min(volume,320) / 100)
+    const width = .041 * (1 + compression) + .021 * scale + .01 * state.spec.seal
+    const depth = .066 * scale * (1 - compression) * (1 - .22 * state.spec.seal)
+    for (const i of panel) {
+      const x = rest[i*3], y = rest[i*3+1], z = rest[i*3+2]
+      const rear = 1 - THREE.MathUtils.smoothstep(z,.008,.11)
+      const along = y - .857 + .018 * scale - .035 * compression
+      let pressure = 0
+      for (let j = -1; j <= 1; j++) {
+        const dx = (x - shift - j * .009) / width
+        const dy = (along - j * .038 * scale) / (.037 + .011 * scale)
+        pressure += Math.exp(-dx*dx-dy*dy) * (j === 0 ? .61 : .43)
+      }
+      const offset = depth * rear * pressure
+      p.setXYZ(i,x + offset*x*1.9,y - offset*.48,z - offset)
+    }
+    last = volume
+    p.needsUpdate = true
+    g.computeVertexNormals()
+  }
+}
+
 function makeRig(scene, data, kit, materials) {
   const bones = {},
     rest = {},
@@ -79,6 +141,7 @@ function makeRig(scene, data, kit, materials) {
   for (const info of kit.meshes) {
     const name = info[0]
     const mesh = new THREE.SkinnedMesh(geometryFor(data, info), materials[name])
+    if (['Top','Brow','Eyes','Lash'].includes(name)) styleFace(mesh.geometry, name)
     group.add(mesh)
     mesh.bind(rig)
     mesh.frustumCulled = false
@@ -280,6 +343,7 @@ export async function createAthlete(scene) {
   const rig = makeRig(scene, data, kit, materials)
   const pose = motionController(rig)
   const sources = outlets(rig.meshes.Pants, uniforms)
+  const deform = seatPanel(rig.meshes.Pants)
   const legs = ['L', 'R'].map((side) => {
     const joints = ['upperleg01', 'lowerleg01', 'foot'].map((k) => rig.bones[k + '.' + side])
     const [hip, knee, ankle, toe] = Array.from({ length: 4 }, () => vector())
@@ -301,6 +365,7 @@ export async function createAthlete(scene) {
   })
   return (state, dt) => {
     pose(state, dt)
+    deform(state, dt)
     legs.forEach((leg) => leg.update())
     uniforms.clock.value = state.time
     uniforms.wet.value.set(state.stain.bladder, state.stain.bowel)

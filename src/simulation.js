@@ -13,6 +13,7 @@ const zero = () => ({ bladder: 0, bowel: 0 })
 export class Simulation {
   constructor() {
     this.overlay = false
+    this.severity = 0.55
     this.reset()
   }
 
@@ -30,6 +31,10 @@ export class Simulation {
     this.flow = zero()
     this.spilled = 0
     this.event = null
+    this.solid = 0
+    this.load = zero()
+    this.cooldown = 0
+    this.lastKind = null
   }
 
   get spec() {
@@ -39,9 +44,34 @@ export class Simulation {
     return this.retained / this.spec.capacity
   }
 
-  start(kind, requested) {
+  start(kind, requested, automatic = false) {
     const amount = Math.min(this.volume[kind], requested)
-    if (amount > 0 && !this.event) this.event = { kind, amount, remaining: amount }
+    if (amount > 0 && !this.event) this.event = { kind, amount, remaining: amount, automatic }
+  }
+
+  exert(dt, movement) {
+    this.cooldown = Math.max(0, this.cooldown - dt)
+    if (!movement || !this.severity) {
+      this.load = zero()
+      return
+    }
+    if (this.event || this.cooldown) return
+    const frequency = { walk: 10.9, run: 19, squat: 2.85, jump: 4.13 }[this.motion]
+    const impact = movement * (1 - 0.65 * Math.cos(this.time * frequency))
+    for (const kind of kinds) {
+      const fullness = this.volume[kind] / organs[kind]
+      const pressure = impact * this.severity * (0.4 + fullness)
+      this.load[kind] = fullness < 0.01 ? 0 : Math.max(0, this.load[kind] + dt * (pressure - 0.085))
+    }
+    const order = this.lastKind === 'bladder' ? ['bowel','bladder'] : kinds
+    for (const kind of order) {
+      if (this.load[kind] < 0.36) continue
+      const fraction = this.severity * (0.36 + movement * 0.66)
+      this.start(kind, Math.ceil(this.volume[kind] * fraction), true)
+      this.load[kind] = 0
+      this.lastKind = kind
+      break
+    }
   }
 
   // A pulse loads the core at a variable rate. Fast inflow or compression can
@@ -57,6 +87,7 @@ export class Simulation {
   integrate(dt) {
     this.time += dt
     const movement = stress[this.motion]
+    this.exert(dt, movement)
     const pulse = this.event
     if (pulse) {
       const { kind, amount, remaining } = pulse
@@ -67,14 +98,20 @@ export class Simulation {
       const { capacity, limit, seal } = this.spec
       const pressure = movement * (0.6 + 0.4 * Math.cos(this.time * 10))
       const efficiency = (heavy ? seal : 1) * (1 - pressure * (1 - seal) * 0.45)
-      const uptake = Math.min(capacity - this.retained, limit * dt, dose * efficiency)
+      // Formed material stays inside the clothing, outside the absorbent core.
+      const solid = heavy ? dose * 0.72 : 0
+      this.solid += solid
+      const uptake = Math.min(capacity - this.retained, limit * dt, (dose - solid) * efficiency)
       this.retained += uptake
       this.core[kind] += uptake
-      this.fabric[kind] += dose - uptake
+      this.fabric[kind] += dose - solid - uptake
       this.volume[kind] = Math.max(0, this.volume[kind] - dose)
       this.released += dose
       pulse.remaining -= dose
-      if (pulse.remaining < 1e-6 || this.volume[kind] < 1e-6) this.event = null
+      if (pulse.remaining < 1e-6 || this.volume[kind] < 1e-6) {
+        this.event = null
+        this.cooldown = 0.8
+      }
     }
 
     for (const kind of kinds) {

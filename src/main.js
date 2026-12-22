@@ -124,6 +124,11 @@ function setAmount() {
   $('#release').disabled = !studio || (!sim.event && !dose)
 }
 function buttons() {
+  if (sim.event?.automatic) fluid = sim.event.kind
+  const percent = Math.round(sim.severity * 100)
+  $('#severity').value = percent
+  $('#severity').style.setProperty('--fill', percent + '%')
+  $('#level').textContent = percent ? percent + '%' : 'Off'
   mark('motion', sim.motion)
   mark('product', sim.product)
   mark('fluid', fluid)
@@ -137,6 +142,7 @@ function buttons() {
   pause.title = action + ' (Space)'
   const release = $('#release')
   const running = !!sim.event
+  $('.volume label').textContent = sim.event?.automatic ? 'Exertion' : 'Volume'
   release.classList.toggle('stop', running)
   for (const el of all('[data-fluid]')) el.disabled = running
   for (const key of Object.keys(organs)) $('#' + key).disabled = key === sim.event?.kind
@@ -155,12 +161,13 @@ function measurements() {
     setText($('#' + key + '-ml'), value + ' / ' + max + ' mL')
   }
   const sat = Math.round(sim.saturation * 100)
+  $('#retained').title = Math.round(sim.retained) + ' mL in core, ' + Math.round(sim.solid) + ' mL solid'
   setText($('#percent'), sat + '%')
   const color = sat >= 95 ? '#c07123' : 'var(--teal)'
   $('#percent').style.color = color
   $('.gauge div').style.cssText = 'width:' + sat + '%;background:' + color
   for (const [id, n] of Object.entries({
-    retained: sim.retained,
+    retained: sim.retained + sim.solid,
     fabric: sim.fabric.bladder + sim.fabric.bowel,
     runoff: sim.spilled,
   })) {
@@ -185,6 +192,7 @@ function reset(product) {
   studio?.reset()
   if (product) sim.motion = activity
   else {
+    sim.severity = 0.55
     fluid = 'bladder'
     speed = 1
     amounts.bladder = 250
@@ -246,8 +254,16 @@ $('#amount').oninput = (e) => {
   amounts[fluid] = Number(e.target.value)
   setAmount()
 }
+$('#severity').oninput = e => {
+  sim.severity = Number(e.target.value) / 100
+  if (!sim.severity && sim.event?.automatic) sim.event = null
+  buttons()
+}
 $('#release').onclick = () => {
-  if (sim.event) sim.event = null
+  if (sim.event) {
+    sim.event = null
+    sim.cooldown = 2
+  }
   else {
     sim.start(fluid, Number($('#amount').value))
     paused = false
@@ -302,7 +318,7 @@ function start() {
     const dt = paused || dialog.open ? 0 : elapsed * speed
     const active = !!sim.event
     sim.step(dt)
-    if (active && !sim.event) buttons()
+    if (active !== !!sim.event) buttons()
     studio.frame(sim, dt)
     if (now > next || active !== !!sim.event) {
       next = now + 48

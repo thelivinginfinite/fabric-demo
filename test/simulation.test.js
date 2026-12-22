@@ -2,6 +2,23 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Simulation, products, organs } from '../src/simulation.js'
 
+test('automatic exertion releases depend on severity and include retained solids', () => {
+  const sim = new Simulation()
+  advance(sim, 10)
+  near(sim.released, 0)
+  sim.motion = 'jump'
+  sim.severity = 0
+  advance(sim, 10)
+  near(sim.released, 0)
+  sim.severity = .55
+  advance(sim, 14)
+  assert.ok(sim.volume.bladder < 375 && sim.volume.bowel < 120)
+  near(sim.solid, (120 - sim.volume.bowel) * .72)
+  near(sim.released, sim.solid + sim.retained + sim.fabric.bladder + sim.fabric.bowel + sim.spilled)
+  sim.reset()
+  near(sim.solid, 0)
+})
+
 function advance(sim, seconds, hz = 60) {
   for (let i = 0; i < Math.round(seconds * hz); i++) sim.step(1 / hz)
 }
@@ -46,7 +63,7 @@ test('volume balances across every product and activity, including consecutive m
       }
       near(sim.released, 495)
       near(sim.retained, sim.core.bladder + sim.core.bowel)
-      near(sim.released, sim.retained + sim.fabric.bladder + sim.fabric.bowel + sim.spilled)
+      near(sim.released, sim.retained + sim.solid + sim.fabric.bladder + sim.fabric.bowel + sim.spilled)
       near(integrated, sim.spilled)
     }
   }
