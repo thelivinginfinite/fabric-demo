@@ -123,7 +123,7 @@ function makeRig(scene, data, kit, materials) {
     group.add(mesh)
     mesh.bind(rig)
     mesh.frustumCulled = false
-    mesh.castShadow = !['Eyes', 'Lash', 'Brow'].includes(name)
+    mesh.castShadow = !['Eyes', 'Brow'].includes(name)
     mesh.receiveShadow = true
     if (name === 'Hair')
       mesh.customDepthMaterial = new THREE.MeshDepthMaterial({

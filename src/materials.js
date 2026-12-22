@@ -25,8 +25,8 @@ const fabric = `
 const top = `
   float x=abs(cloth.x), y=cloth.y, z=cloth.z;
   float front=smoothstep(.064,.123,z);
-  float neck = mix(1.389,1.354,front) + pow(x/.081,2.)*.106;
-  float strap=mix(.105,.126,front) + .086*(1.-smoothstep(1.262,1.397,y));
+  float neck = mix(1.409,1.381,front) + pow(x/.081,2.)*.106;
+  float strap=mix(.105,.126,front) + .075*(1.-smoothstep(1.30,1.412,y));
   float edge=min(min(neck-y,y-1.168),strap-x);
   float jersey = smoothstep(-.001,.001,edge);
   vec3 dye=mix(vec3(.004,.033,.051),vec3(.005,.093,.119),smoothstep(1.193,1.201,y));
@@ -34,7 +34,7 @@ const top = `
   dye *= 1. - .24 * hem(x-.142+.35*(y-1.19),.0015);
   dye += .031 * hem(edge-.007,.0008);
   // Small reflective chevrons at center chest
-  float mark = hem(abs(y-1.322+.45*x)-.004,.0018)*step(x,.014)*front;
+  float mark = hem(abs(y-1.347+.45*x)-.004,.0018)*step(x,.014)*front;
   dye = mix(dye,vec3(.72,.95,1.),mark);
   vec3 skin = mix(vec3(.59,.32,.19), diffuseColor.rgb * vec3(.91,.75,.66),smoothstep(.25,.95,diffuseColor.a));
   skin *= 1. - .18*hem(edge,.004);
@@ -163,7 +163,7 @@ export async function makeMaterials() {
   const loader = new THREE.TextureLoader()
   const maps = {}
   await Promise.all(
-    ['Top', 'Hair', 'Brow', 'Lash', 'Eyes', 'Shoes'].map(async (name) => {
+    ['Top', 'Hair', 'Brow', 'Eyes', 'Shoes'].map(async (name) => {
       const map = await loader.loadAsync(asset('athlete/' + name + '.webp'))
       map.colorSpace = THREE.SRGBColorSpace
       map.anisotropy = 4
@@ -187,8 +187,7 @@ export async function makeMaterials() {
     Top: surface('Top', 0.56),
     Pants: surface(null, 0.75, { side: THREE.DoubleSide }),
     Shoes: surface('Shoes', 0.66, { side: THREE.DoubleSide }),
-    Brow: surface('Brow', 0.9, { alphaTest: 0.18, side: THREE.DoubleSide }),
-    Lash: surface('Lash', 0.9, { alphaTest: 0.35, side: THREE.DoubleSide }),
+    Brow: surface('Brow', 0.9, { color: 0x544640, alphaTest: 0.18, side: THREE.DoubleSide }),
     Eyes: surface('Eyes', 0.27),
     Hair: surface('Hair', 0.53, { alphaTest: 0.12, side: THREE.DoubleSide }),
   }
