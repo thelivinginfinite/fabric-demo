@@ -40,6 +40,19 @@ const top = `
   skin *= 1. - .18*hem(edge,.004);
   skin *= .74+.26*smoothstep(1.061,1.09,y+step(.24,x));
   diffuseColor.rgb=mix(skin,dye,jersey);
+  if(face>0. && y>1.525 && z>.15){
+    float cheek=length(vec2((x-.043)*39.,(y-1.608)*71.));
+    float lips=length(vec2(x*46.,(y-1.566)*139.));
+    diffuseColor.rgb=mix(skin,vec3(.73,.28,.25),.25*(1.-smoothstep(.1,1.,cheek)));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.083,.104),.61*(1.-smoothstep(.53,1.,lips)));
+    diffuseColor.rgb=mix(skin,diffuseColor.rgb,smoothstep(1.525,1.555,y));
+  }
+  if(face==3.)diffuseColor.rgb*=mix(vec3(.68,.58,.62),vec3(1.),jersey);
+  if(armor>0.){
+    vec3 plate=armor<1.5?vec3(.64,.7,.76):armor<2.5?vec3(.067,.027,.118):vec3(.012,.19,.153);
+    float trim=hem(y-1.185-x*.35,.004)+hem(edge-.007,.003)+hem(y-1.224-x*.4,.002);
+    diffuseColor.rgb=mix(diffuseColor.rgb,mix(plate,vec3(.93,.57,.19),min(trim,1.)),jersey);
+  }
   diffuseColor.a=1.;
 `
 
@@ -171,6 +184,8 @@ export async function makeMaterials() {
     }),
   )
   const uniforms = {
+    face: {value:0},
+    armor: {value:0},
     wet: { value: new THREE.Vector2() },
     clock: { value: 0 },
     draining: { value: new THREE.Vector2() },
@@ -214,15 +229,30 @@ export async function makeMaterials() {
         )
       s.fragmentShader =
         fabric +
-        (lower ? pants : '') +
+        (lower ? pants : 'uniform float face; uniform float armor;\n') +
         s.fragmentShader.replace('#include <color_fragment>', lower ? pantsColor : top).replace(
           '#include <roughnessmap_fragment>',
           `
           #include <roughnessmap_fragment>
-          ${lower ? 'roughnessFactor=mix(.76,.26,soaked)-.11*water.z;' : 'roughnessFactor=mix(.54,.7,jersey);'}
+          ${lower ? 'roughnessFactor=mix(.76,.26,soaked)-.11*water.z;' : 'roughnessFactor=mix(.54,armor>0.?.29:.7,jersey);'}
         `,
         )
     }
+  }
+  materials.Eyes.onBeforeCompile = s => {
+    s.uniforms.face=uniforms.face
+    s.vertexShader='varying vec3 eyePos;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n eyePos=position;')
+    s.fragmentShader='varying vec3 eyePos; uniform float face;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+      if(face>0.){
+        vec2 q=vec2(abs(eyePos.x)-.032,eyePos.y-1.635)/vec2(.0084,.0096);
+        float r=length(q);
+        vec3 iris=face<1.5?vec3(.031,.41,.68):face<2.5?vec3(.61,.25,.029):vec3(.37,.081,.65);
+        iris*=smoothstep(.34,.49,r)*(1.-smoothstep(.75,.98,r))*(1.-smoothstep(-.4,.68,q.y));
+        diffuseColor.rgb=mix(iris,vec3(.76,.74,.7),smoothstep(.97,1.08,r));
+        q.x*=sign(eyePos.x);
+        diffuseColor.rgb+=vec3(1.-smoothstep(.12,.22,length(q-vec2(-.24,.27))));
+      }
+    `)
   }
   materials.Hair.onBeforeCompile = (s) => {
     s.fragmentShader = s.fragmentShader.replace(

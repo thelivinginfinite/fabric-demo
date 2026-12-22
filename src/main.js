@@ -1,7 +1,10 @@
 import './style.css'
+import './wardrobe.css'
+import { appearance, options } from './wardrobe.js'
 import { asset } from './assets.js'
 import {
   createElement,
+  Sparkles,
   Check,
   Pause,
   Play,
@@ -47,6 +50,7 @@ const icon = (shape) =>
   createElement(shape, { width: 20, height: 20, 'stroke-width': 1.9, 'aria-hidden': 'true' })
 const upper = (text) => text[0].toUpperCase() + text.slice(1)
 const symbols = {
+  sparkles: Sparkles,
   'circle-help': CircleHelp,
   'chevron-down': ChevronDown,
   'shield-check': ShieldCheck,
@@ -297,7 +301,59 @@ for (const el of all('[data-rate]'))
 document.addEventListener('click', (e) => {
   if (!e.target.closest('.speed')) hideMenu()
 })
+let editing = false
+let saved
+const portraitState = Object.assign(Object.create(sim), {time:0,motion:'stand',preview:true})
+function camera(mode) {
+  studio.inspect(mode)
+  mark('angle', mode)
+}
+function syncLook(){
+  for(const key of Object.keys(options)) $('#'+key).value=appearance[key]
+  const matched=Object.values(appearance).every(id=>id===appearance.face)
+  mark('preset',matched?appearance.face:-1)
+}
+function closeEditor(apply){
+  if(!apply) Object.assign(appearance,saved)
+  editing=false
+  document.body.classList.remove('editing')
+  $('#angles').hidden=$('#wardrobe').hidden=true
+  studio.inspect('')
+  $('#customize').focus()
+}
+$('#choices').innerHTML=Object.entries(options).map(([key,list])=>
+  `<label>${upper(key)}<select id="${key}">${list.map((name,i)=>`<option value="${i}">${name}</option>`).join('')}</select></label>`).join('')
+for(const key of Object.keys(options)) $('#'+key).onchange=e=>{
+  appearance[key]=Number(e.target.value)
+  syncLook()
+  camera(key==='weapon'?'Back':key==='armor'?'Outfit':'Portrait')
+}
+$('#presets').innerHTML=['Original','Lyra','Aster','Vesper'].map((name,i)=>
+  `<button data-preset="${i}"><i></i>${name}</button>`).join('')
+for(const el of all('[data-preset]'))el.onclick=()=>{
+  for(const key of Object.keys(options))appearance[key]=Number(el.dataset.preset)
+  syncLook()
+}
+$('#angles').innerHTML=['Portrait','Outfit','Back'].map(name=>`<button data-angle="${name}">${name}</button>`).join('')
+for(const el of all('[data-angle]'))el.onclick=()=>camera(el.dataset.angle)
+$('#customize').onclick=()=>{
+  if(editing)return closeEditor(false)
+  saved={...appearance}
+  editing=true
+  setFloor(false)
+  document.body.classList.add('editing')
+  $('#angles').hidden=$('#wardrobe').hidden=false
+  syncLook()
+  camera('Portrait')
+  window.scrollTo(0,0)
+}
+$('#cancel').onclick=()=>closeEditor(false)
+$('#apply').onclick=()=>closeEditor(true)
 document.addEventListener('keydown', (e) => {
+  if(editing){
+    if(e.key==='Escape')closeEditor(false)
+    return
+  }
   if (dialog.open || e.altKey || e.metaKey || e.ctrlKey) return
   if (e.key === 'Escape') {
     if (!$('#rates').hidden) hideMenu()
@@ -315,11 +371,11 @@ function start() {
   function frame(now) {
     const elapsed = Math.max(0, Math.min(0.1, (now - last) / 1000))
     last = now
-    const dt = paused || dialog.open ? 0 : elapsed * speed
+    const dt = paused || dialog.open || editing ? 0 : elapsed * speed
     const active = !!sim.event
     sim.step(dt)
     if (active !== !!sim.event) buttons()
-    studio.frame(sim, dt)
+    studio.frame(editing ? portraitState : sim, dt)
     if (now > next || active !== !!sim.event) {
       next = now + 48
       const clock = [Math.floor(sim.time / 60), Math.floor(sim.time % 60)]
@@ -335,6 +391,7 @@ measurements()
 async function init() {
   try {
     studio = await createStudio($('#scene'))
+    $('#customize').disabled=false
     for (const kind of Object.keys(organs)) views[kind] = createOrgan($('#' + kind + '-model'), kind)
     studio.frame(sim, 0)
     $('#loading').hidden = true

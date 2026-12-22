@@ -6,16 +6,17 @@
     <meta name="theme-color" content="#f3f7fa" />
     <title>FluxLab · Incontinence Simulator</title>
     <link rel="icon" href="./flux.svg" />
-    <script type="module" crossorigin src="./assets/index-DPtffvsR.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/three-core-C29EN9cM.js">
-    <link rel="modulepreload" crossorigin href="./assets/three-renderer-BYQNWmQO.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-DBM2TpYh.css">
+    <script type="module" crossorigin src="./assets/index-BXNn0kkY.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/three-core-DyMZhSej.js">
+    <link rel="modulepreload" crossorigin href="./assets/three-renderer-DyId2kfC.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-GLZbleEp.css">
   </head>
   <body>
     <header>
       <div class="brand"><img src="./flux.svg" alt="" />Flux<span>Lab</span></div>
       <h1>Incontinence Simulator</h1>
       <div class="toolbar">
+        <button id="customize" class="compact" title="Character editor" aria-label="Character editor" disabled><i data-icon="sparkles"></i><span>Character</span></button>
         <div class="status"><i></i><span>Live</span></div>
         <time id="elapsed">00:00</time>
         <button
@@ -46,8 +47,15 @@
       </div>
     </header>
     <main>
+      <aside id="wardrobe" hidden>
+        <h2>Character <button class="icon" id="cancel" aria-label="Cancel changes"><i data-icon="x"></i></button></h2>
+        <div id="presets"></div>
+        <div id="choices"></div>
+        <button id="apply">Apply look</button>
+      </aside>
       <div id="stage">
         <canvas id="scene" aria-label="3D athlete. Drag to rotate the camera, scroll to zoom."></canvas>
+        <div id="angles" class="dock" hidden></div>
         <div id="loading" role="status">Loading athlete…</div>
         <div class="view-hint"><i data-icon="orbit"></i>Drag to rotate<span></span>Scroll to zoom</div>
         <div class="camera dock">
