@@ -1,7 +1,6 @@
 import * as THREE from 'three'
 import { asset } from './assets.js'
 import { makeMaterials } from './materials.js'
-import { createWardrobe } from './wardrobe.js'
 
 const vector = (...args) => new THREE.Vector3(...args)
 const quat = () => new THREE.Quaternion()
@@ -321,8 +320,6 @@ export async function createAthlete(scene) {
   ])
   const rig = makeRig(scene, data, kit, materials)
   const pose = motionController(rig)
-  const preview = motionController(rig)
-  const dress = createWardrobe(rig, uniforms)
   const sources = outlets(rig.meshes.Pants, uniforms)
   const deform = seatPanel(rig.meshes.Pants)
   const legs = ['L', 'R'].map((side) => {
@@ -345,9 +342,7 @@ export async function createAthlete(scene) {
     }
   })
   return (state, dt) => {
-    dress()
-    if(state.preview) preview(state, 0)
-    else pose(state, dt)
+    pose(state, dt)
     deform(state, dt)
     legs.forEach((leg) => leg.update())
     uniforms.clock.value = state.time
