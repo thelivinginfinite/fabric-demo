@@ -193,8 +193,8 @@ export async function createAthlete(scene) {
       mesh.material.color.copy(hairTint)
     })
     let phase
-    dress(look.outfit,state.motion,()=>{phase=pose(state,dt)})
-    uniforms.armored.value=look.outfit==='Armored'
+    dress(look.outfit,state.motion,()=>{phase=pose(state,dt)},state.overlay)
+
     if (!state.preview) clothing.update(state,dt,phase)
     legs.forEach((leg) => leg.update())
     uniforms.clock.value = state.time

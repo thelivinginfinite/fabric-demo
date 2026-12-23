@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 
-import { metal, plateArmor } from './armor.js'
+
 
 function whiteCloth(source, ranger){
   const mat=source.clone()
@@ -28,9 +28,17 @@ export function equip(group,body,leggings,animations) {
       diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.09,.58,1.26)*value,iris*(1.-smoothstep(.6,1.,value)));
     `)
   }
-  const sword = group.getObjectsByProperty('isMesh',true).find(mesh=>mesh.material.name==='MI_Trim_Props_Vertex')
+  const sword = group.getObjectByName('SteelSword')
   const wrist=group.getObjectByName('hand_r')
   wrist.add(sword)
+  // The mesh points down local -Z. Align it through the closed grip
+  // from pinky to index, with the cutting edge in the forearm plane.
+  const axis = new THREE.Vector3(0,.255,1).normalize()
+  sword.scale.setScalar(.18)
+  sword.position.set(-.025,.068,.005)
+  sword.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,-1),axis)
+  // Roll the edge toward the measured lateral travel of Sword_Attack.
+  sword.rotateZ(1.0)
   const savedWrist=new THREE.Quaternion()
   const world=new THREE.Quaternion(), correction=new THREE.Quaternion()
   const blade=new THREE.Vector3(), target=new THREE.Vector3()
@@ -38,7 +46,7 @@ export function equip(group,body,leggings,animations) {
     // Bend the wrist with the grip, keeping the blade forward of the torso.
     savedWrist.copy(wrist.quaternion)
     wrist.getWorldQuaternion(world)
-    blade.set(0,0,1).applyQuaternion(world)
+    blade.copy(axis).applyQuaternion(world)
     target.copy(blade)
     target.x=Math.min(.12,blade.x)
     target.y=Math.max(-.42,blade.y)
@@ -48,19 +56,20 @@ export function equip(group,body,leggings,animations) {
     wrist.parent.getWorldQuaternion(world)
     wrist.quaternion.premultiply(correction.premultiply(world.clone().invert()).multiply(world))
   }
-  sword.position.set(-.035,.078,.024)
-  sword.rotation.x = Math.PI/2
-  sword.material=metal(sword.material)
-  const armor=plateArmor(body)
   const grip = animations.find(c=>c.name==='Sword_Idle').tracks
     .filter(track=>/^(index|middle|ring|pinky|thumb).*_r\.quaternion$/.test(track.name))
     .map(track=>[group.getObjectByName(track.name.split('.')[0]),new THREE.Quaternion().fromArray(track.values),new THREE.Quaternion()])
   const pieces = []
   group.traverse(mesh=>{
     if(!mesh.isMesh || !mesh.name.startsWith('Female_')) return
+    if(mesh.name.startsWith('Female_Knight_')){
+      pieces.push(mesh)
+      return
+    }
     const fabric = /_(Body|Arms)$/.test(mesh.name)
     const normal = fabric ? whiteCloth(mesh.material,mesh.name.includes('Ranger')) : mesh.material
-    pieces.push({mesh,normal,plate:metal(mesh.material)})
+    mesh.material=normal
+    pieces.push(mesh)
     const p = mesh.geometry.attributes.position
     for(let i=0;i<p.count;i++){
       const x=p.getX(i), y=p.getY(i), z=p.getZ(i)
@@ -86,7 +95,7 @@ export function equip(group,body,leggings,animations) {
   }
   let last
   let gripping=false
-  return (outfit,motion,pose)=>{
+  return (outfit,motion,pose,overlay)=>{
     if(gripping)wrist.quaternion.copy(savedWrist)
     if(gripping)for(const [bone,,saved] of grip)bone.quaternion.copy(saved)
     pose()
@@ -100,16 +109,19 @@ export function equip(group,body,leggings,animations) {
       carry()
       group.updateMatrixWorld(true)
     }
-    if(last===outfit)return
-    last=outfit
     const armored=outfit==='Armored'
-    armor(armored)
-    const base=armored?'Ranger':outfit
-    for(const {mesh,normal,plate} of pieces){
-      mesh.visible=mesh.name.startsWith('Female_'+base+'_') && !(armored && mesh.name.endsWith('Pauldrons'))
-      mesh.material=armored?plate:normal
+    const key=outfit+overlay
+    if(last===key)return
+    last=key
+    const base=armored?'Knight':outfit
+    for(const mesh of pieces){
+      mesh.visible=mesh.name.startsWith('Female_'+base+'_') &&
+        !(armored && overlay && mesh.name.endsWith('_Legs'))
     }
-    const [upper,lower]=cache.get(base)
+    // The Knight set includes its own helmet, gloves, trousers and boots.
+    body.visible=!armored
+    leggings.visible=!armored || overlay
+    const [upper,lower]=cache.get(armored?'Ranger':base)
     body.geometry.setIndex(upper)
     leggings.geometry.setIndex(lower)
   }
