@@ -25,6 +25,7 @@
 }
 @media(max-width:418px){#elapsed{display:none}}
 #stylist {max-height:calc(100dvh - 46px);overflow:auto}
-#looks .outfit button {width:31%;border-radius:9px;background:#eff4f7;font-size:13px}
+#looks .outfit{flex-wrap:wrap;gap:7px}
+#looks .outfit button {width:48%;border-radius:9px;background:#eff4f7;font-size:13px}
 #looks .outfit [aria-pressed=true] {background:var(--tint);color:var(--teal)}
 @media(max-width:780px){#stylist{max-height:none}}

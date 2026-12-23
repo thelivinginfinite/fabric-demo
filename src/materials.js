@@ -151,6 +151,7 @@ const pantsColor = `
   float stretch=sin(y*155.+sin(x*37.)+sin(z*22.))*.013;
   shade *= 1.+stretch*(1.-smoothstep(.02,.082,abs(y-.512)));
   diffuseColor.rgb=vec3(.734,.77,.816)*shade*(.968+.056*thread);
+  if(armored)diffuseColor.rgb*=vec3(.105,.133,.16);
   vec3 water=exposure(cloth,wet.x,0.,draining.x);
   vec3 matter=exposure(cloth,wet.y,1.,draining.y);
   float soaked=max(water.x,matter.x);
@@ -166,6 +167,7 @@ const pantsColor = `
 
 export function makeMaterials(body) {
   const uniforms = {
+    armored:{value:false},
     skinTint: {value:new THREE.Vector3(1,1,1)},
 
     wet: { value: new THREE.Vector2() },
@@ -184,7 +186,7 @@ export function makeMaterials(body) {
       '#include <begin_vertex>',
       '#include <begin_vertex>\ncloth=clothRest+vec3(0.,0.,.114);'
     )
-    shader.fragmentShader = fabric + pants + 'uniform vec3 skinTint;\n' +
+    shader.fragmentShader = fabric + pants + 'uniform bool armored; uniform vec3 skinTint;\n' +
       shader.fragmentShader.replace('#include <color_fragment>', `
         float surfaceRoughness = -1.;
         if(cloth.y < 1.068){
@@ -193,6 +195,7 @@ export function makeMaterials(body) {
           if(cloth.y<.108) diffuseColor.rgb=vec3(.012,.058,.071);
         }else{
           ${top}
+          if(armored && abs(cloth.x)>.55) diffuseColor.rgb=vec3(.072,.095,.13);
           if(jersey>.5) surfaceRoughness=.54;
         }
         diffuseColor.a=1.;

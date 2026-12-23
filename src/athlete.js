@@ -1,5 +1,5 @@
 import { equip } from './wardrobe.js'
-import { createGarment } from './garment.js'
+import { createGarment, crouchDepth } from './garment.js'
 import * as THREE from 'three'
 import { asset } from './assets.js'
 import { makeMaterials } from './materials.js'
@@ -45,7 +45,9 @@ function motionController(group, body, clips) {
       lift=4 * .50 * air * (1-air)
     }else if(motion==='crouch'){
       const clip = 'Crouch_Idle_Loop'
-      sample(clip, (elapsed / actions[clip].getClip().duration) % 1)
+      const depth = crouchDepth(elapsed*2.14)
+      sample('Idle_Loop',phase(2),1-depth)
+      sample(clip, (elapsed / actions[clip].getClip().duration) % 1,depth)
     }else if(motion==='swing'){
       const duration = actions.Sword_Attack.getClip().duration
       const t = elapsed % (duration + .45)
@@ -160,7 +162,7 @@ export async function createAthlete(scene) {
   const uniforms=makeMaterials(body)
   const pose=motionController(group,body,animations)
   const clothing = createGarment(body)
-  const dress = equip(group,body,clothing.garment)
+  const dress = equip(group,body,clothing.garment,animations)
   const sources=outlets(clothing.garment,uniforms)
   const legs = ['l', 'r'].map((side) => {
     const joints = ['thigh', 'calf', 'foot'].map(k=>group.getObjectByName(k+'_'+side))
@@ -187,11 +189,12 @@ export async function createAthlete(scene) {
     if (look.color !== 'Original') hairTint.multiplyScalar(look.color === 'Blonde' ? 3.1 : 5)
     facialHair.material.color.copy(hairTint)
     hair.forEach((mesh, i) => {
-      mesh.visible = i === look.style
+      mesh.visible = i === look.style && look.outfit !== 'Armored'
       mesh.material.color.copy(hairTint)
     })
-    dress(look.outfit,state.motion)
-    const phase = pose(state,dt)
+    let phase
+    dress(look.outfit,state.motion,()=>{phase=pose(state,dt)})
+    uniforms.armored.value=look.outfit==='Armored'
     if (!state.preview) clothing.update(state,dt,phase)
     legs.forEach((leg) => leg.update())
     uniforms.clock.value = state.time

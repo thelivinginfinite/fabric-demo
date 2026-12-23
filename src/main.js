@@ -304,7 +304,7 @@ document.addEventListener('click', (e) => {
 let saved, back=false
 const preview = Object.assign(Object.create(sim), {time:0, motion:'stand',preview:true})
 $('#looks').innerHTML = [
-  ['outfit','Outfit',['Athletic','Ranger','Peasant']],['style','Hairstyle',styles],['color','Hair color',Object.keys(colors)],['tone','Skin tone',Object.keys(tones)]
+  ['outfit','Outfit',['Athletic','Ranger','Peasant','Armored']],['style','Hairstyle',styles],['color','Hair color',Object.keys(colors)],['tone','Skin tone',Object.keys(tones)]
 ].map(([key,title,items])=>`<div><h3>${title}<output id="${key}Value"></output></h3>
   <div class="palette ${key}">${items.map((item,i)=>`<button data-key="${key}" data-option="${key==='style'?i:item}"
     title="${item}" aria-label="${item}" style="--sample:${(key==='tone'?tones[item][0]:colors[item])||'transparent'}">${key==='style'||key==='outfit'?item:''}</button>`).join('')}</div></div>`).join('')

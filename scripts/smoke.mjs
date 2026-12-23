@@ -23,7 +23,7 @@ try {
   const wait = async () => page.waitForFunction(() => !document.querySelector('#release.stop'))
   const click = (selector) => page.locator(selector).click()
   await click('#appearance')
-  for(const option of ['Ranger','Peasant','1','2','3','4','Copper','Deep']) await click('[data-option="'+option+'"]')
+  for(const option of ['Ranger','Armored','Peasant','1','2','3','4','Copper','Deep']) await click('[data-option="'+option+'"]')
   await click('#turn')
   await click('#apply')
   await click('#appearance')

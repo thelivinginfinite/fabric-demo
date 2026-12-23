@@ -43,7 +43,7 @@ export function createGarment(body) {
       const jump = state.motion === 'jump' ? phase / (2*Math.PI) % 1 : 0
       const impact = jump ? Math.exp(-(((jump-.705)/.042)**2)) : 0
       const flight = jump>.31 && jump<.69
-      const squeeze = crouching ? .36 : .16*impact + stride*4*(1-Math.cos(phase*2))
+      const squeeze = crouching ? .36*crouchDepth(phase) : .16*impact + stride*4*(1-Math.cos(phase*2))
       const stiffness = 175 + support*170
       const damping = 13 + support*6
       const steps = Math.ceil(dt*120)
@@ -87,6 +87,10 @@ export function createGarment(body) {
     normal.needsUpdate = position.needsUpdate = true
   }
   return { garment, update }
+}
+
+export function crouchDepth(phase) {
+  return smooth(.08,.92,.5-.5*Math.cos(phase))
 }
 
 function smooth(a,b,x) {
