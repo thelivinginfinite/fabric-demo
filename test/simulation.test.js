@@ -44,7 +44,7 @@ test('default pulse saturates the product, wets fabric, then produces runoff', (
 
 test('volume balances across every product and activity, including consecutive mixed releases', () => {
   for (const product of Object.keys(products)) {
-    for (const motion of ['stand', 'walk', 'run', 'jump', 'squat']) {
+    for (const motion of ['stand', 'walk', 'run', 'jump', 'crouch','swing']) {
       const sim = new Simulation()
       sim.reset(product)
       sim.motion = motion

@@ -25,30 +25,58 @@ export function createGarment(body) {
   const panel = [...new Set(lower)].filter(i =>
     Math.abs(rest.getX(i)) < .16 && rest.getY(i) > .72 &&
     rest.getY(i) < 1.04 && rest.getZ(i) < .01)
-  let load = 0, sway = 0, compression = 0
+  // Damped mass response in metres. Substeps keep landing impulses stable
+  // at high playback speed and preserve the exact paused shape.
+  let load = 0, sway = 0, compression = 0, sag = 0
+  let lateralSpeed = 0, verticalSpeed = 0
   function update(state, dt, phase) {
     if (!state.solid && !load) return
     if (!state.solid) {
-      load = sway = compression = 0
+      load = sway = compression = sag = lateralSpeed = verticalSpeed = 0
       position.copyArray(rest.array)
       normal.copyArray(original.attributes.normal.array)
     } else {
-      const follow = 1 - Math.exp(-12 * dt)
-      load += (Math.min(state.solid, 320) - load) * follow
-      sway += (.009 * Math.sin(phase) - sway) * follow
-      const squeeze = state.motion === 'squat' ? .2 : .06
-      compression += (squeeze * (1 - Math.cos(phase)) - compression) * follow
-      const scale = Math.cbrt(load / 100)
-      const width = .043 * (1 + compression) + .019 * scale + .01 * state.spec.seal
-      const depth = .069 * scale * (1 - compression) * (1 - .22 * state.spec.seal)
+      if (!dt) return
+      const support = state.spec.seal
+      const stride = {walk:.006, run:.012, swing:.009}[state.motion] || 0
+      const crouching = state.motion === 'crouch'
+      const jump = state.motion === 'jump' ? phase / (2*Math.PI) % 1 : 0
+      const impact = jump ? Math.exp(-(((jump-.705)/.042)**2)) : 0
+      const flight = jump>.31 && jump<.69
+      const squeeze = crouching ? .36 : .16*impact + stride*4*(1-Math.cos(phase*2))
+      const stiffness = 175 + support*170
+      const damping = 13 + support*6
+      const steps = Math.ceil(dt*120)
+      const h = dt/steps
+      for(let step=0;step<steps;step++){
+        load += (state.solid-load)*(1-Math.exp(-7*h))
+        compression += (squeeze-compression)*(1-Math.exp(-13*h))
+        const mass = 1-Math.exp(-load/115)
+        const targetX = stride*Math.sin(phase)*mass*(1.3-support*.6)
+        const gravity = (flight ? .32 : 1) + impact*1.35 + stride*12*Math.cos(phase*2)
+        const targetY = .052*mass*gravity*(1-.48*support)*(1-compression)
+        lateralSpeed += h*(stiffness*(targetX-sway)-damping*lateralSpeed)
+        verticalSpeed += h*(stiffness*(targetY-sag)-damping*verticalSpeed)
+        sway += h*lateralSpeed
+        sag += h*verticalSpeed
+      }
+      // Distribute the retained volume over a tapered lower pocket and
+      // an upper tension zone. Widening the patch reduces its projection.
+      const scale = Math.cbrt(Math.min(load,480)/100)
+      const width = (.028+.023*scale+.008*support)*(1+.65*compression)
+      const height = .031+.021*scale
+      const depth = Math.min(.093, .000001*load/(Math.PI*width*height*.48))*(1-.25*support)
       for (const i of panel) {
         const x = rest.getX(i), y = rest.getY(i), z = rest.getZ(i)
         const rear = 1 - smooth(-.098, .005, z)
         const dx = (x - sway) / width
-        const dy = (y - .914 + .014 * scale - .03 * compression) / (.043 + .018 * scale)
+        const dy = (y - .91 + .42*sag - .032*compression) / height
         const edge = smooth(.72,.81,y) * (1-smooth(.98,1.04,y)) * (1-smooth(.11,.16,Math.abs(x)))
-        const offset = depth * rear * edge * Math.exp(-dx*dx - dy*dy)
-        position.setXYZ(i, x + offset*x*1.6, y - offset*.48, z - offset)
+        const pocket = Math.exp(-dx*dx - dy*dy)
+        const tension = Math.exp(-.65*dx*dx - .72*(dy-.84)**2)
+        const pressure = rear*edge*(.8*pocket+.28*tension)
+        const offset = depth * pressure
+        position.setXYZ(i, x + offset*x*1.6 + sway*pressure, y - sag*pressure, z - offset)
       }
       garment.geometry.computeVertexNormals()
       // Keep the original smooth normals at the waist and outside the panel.

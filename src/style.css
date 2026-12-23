@@ -1004,3 +1004,4 @@ kbd {
     height: 36px;
   }
 }
+@media(max-width:420px){#motions button{width:15.6vw;font-size:10px}}

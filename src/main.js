@@ -304,20 +304,23 @@ document.addEventListener('click', (e) => {
 let saved, back=false
 const preview = Object.assign(Object.create(sim), {time:0, motion:'stand',preview:true})
 $('#looks').innerHTML = [
-  ['style','Hairstyle',styles],['color','Hair color',Object.keys(colors)],['tone','Skin tone',Object.keys(tones)]
+  ['outfit','Outfit',['Athletic','Ranger','Peasant']],['style','Hairstyle',styles],['color','Hair color',Object.keys(colors)],['tone','Skin tone',Object.keys(tones)]
 ].map(([key,title,items])=>`<div><h3>${title}<output id="${key}Value"></output></h3>
   <div class="palette ${key}">${items.map((item,i)=>`<button data-key="${key}" data-option="${key==='style'?i:item}"
-    title="${item}" aria-label="${item}" style="--sample:${(key==='tone'?tones[item][0]:colors[item])||'transparent'}">${key==='style'?item:''}</button>`).join('')}</div></div>`).join('')
+    title="${item}" aria-label="${item}" style="--sample:${(key==='tone'?tones[item][0]:colors[item])||'transparent'}">${key==='style'||key==='outfit'?item:''}</button>`).join('')}</div></div>`).join('')
+let fullLook = false
 function refreshLook(){
   for(const el of all('[data-key]')){
     const key=el.dataset.key
     el.setAttribute('aria-pressed',String(look[key])===el.dataset.option)
-    $('#'+key+'Value').textContent=key==='style'?'':look[key]
+    $('#'+key+'Value').textContent=key==='style'||key==='outfit'?'':look[key]
   }
 }
 for(const el of all('[data-key]'))el.onclick=()=>{
   const {key,option}=el.dataset
   look[key]=key==='style'?Number(option):option
+  fullLook=key==='outfit'
+  studio.portrait(true,back,fullLook)
   refreshLook()
 }
 function finish(apply){
@@ -331,6 +334,7 @@ function finish(apply){
 $('#appearance').onclick=()=>{
   if(saved)return finish(false)
   saved={...look}
+  fullLook=false
   back=false
   setFloor(false)
   document.body.classList.add('editing')
@@ -342,7 +346,7 @@ $('#appearance').onclick=()=>{
 }
 $('#turn').onclick=()=>{
   back=!back
-  studio.portrait(true,back)
+  studio.portrait(true,back,fullLook)
   $('#turn span').textContent=back?'Front view':'Back view'
 }
 $('#original').onclick=()=>{Object.assign(look,defaults);refreshLook()}

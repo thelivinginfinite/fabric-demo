@@ -40,11 +40,12 @@ export const motionIcons = {
     'M3.1 2.5L6.6 7.1L11.3 9.5H14.7L19.4 7.1L22.9 2.5',
     'M4.4 22.9L11.9 14.6H14.1L21.6 22.9',
   ),
-  squat: athlete(
+  crouch: athlete(
     14.8,
     4.8,
     'M10.7 8.4Q13.8 7.3 14.8 10L9.4 17.4L6.2 15.6Z',
     'M12.6 9.2H23.6',
     'M7.5 16.2H16.3L13.2 23.2H16.8',
   ),
+  swing: `<svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M9 14 19 4l4-1-1 4-10 10M6 11l9 9M10 16l-6 6M3 20l3 3"/></svg>`,
 }

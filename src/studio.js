@@ -144,11 +144,12 @@ export async function createStudio(canvas) {
   const runoff = createRunoff(scene)
   const pose = await createAthlete(scene)
   return {
-    portrait(active,back=false) {
+    portrait(active,back=false,full=false) {
       controls.minDistance=active ? .5 : 1.1
       if(!active)return view()
-      controls.target.set(0,1.565,0)
-      camera.position.set(-.38,1.64,back?-1.19:1.19)
+      controls.target.set(0,full ? .875 : 1.565,0)
+      const distance = full ? 4.1 : 1.19
+      camera.position.set(-.38,full ? 1.14 : 1.64,back ? -distance : distance)
       controls.update()
     },
     frame(state, dt) {
@@ -163,7 +164,7 @@ export async function createStudio(canvas) {
         return
       }
       // Widen framing for overhead motion while preserving user orbit/zoom.
-      const target = state.motion === 'jump' ? 1 : 0
+      const target = state.motion === 'jump' ? 1 : state.motion === 'swing' ? 1.25 : 0
       tracking += (target - tracking) * (state.time === 0 ? 1 : 1 - Math.exp(-dt * 6))
       const y = floorView ? 0.35 : 0.756 + 0.19 * tracking
       camera.position.y += y - controls.target.y

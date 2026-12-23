@@ -6,7 +6,7 @@ export const products = {
 }
 export const organs = { bladder: 500, bowel: 300 }
 const kinds = Object.keys(organs)
-const stress = { stand: 0, walk: 0.15, run: 0.56, squat: 0.72, jump: 1 }
+const stress = { stand: 0, walk: 0.15, run: 0.56, swing: .65, crouch: .36, jump: 1 }
 const zero = () => ({ bladder: 0, bowel: 0 })
 
 // Illustrative test parameters only. Organ, liner and textile volumes are in mL.
@@ -56,7 +56,7 @@ export class Simulation {
       return
     }
     if (this.event || this.cooldown) return
-    const frequency = { walk: 10.9, run: 19, squat: 2.85, jump: 4.13 }[this.motion]
+    const frequency = { walk: 10.9, run: 19, swing: 4.1, crouch: 2.14, jump: 4.13 }[this.motion]
     const impact = movement * (1 - 0.65 * Math.cos(this.time * frequency))
     for (const kind of kinds) {
       const fullness = this.volume[kind] / organs[kind]

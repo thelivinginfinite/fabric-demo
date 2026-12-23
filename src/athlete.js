@@ -1,3 +1,4 @@
+import { equip } from './wardrobe.js'
 import { createGarment } from './garment.js'
 import * as THREE from 'three'
 import { asset } from './assets.js'
@@ -42,10 +43,15 @@ function motionController(group, body, clips) {
       if(t<.5) sample('Jump_Start',Math.min(.999,t/.36),1-blend)
       else sample('Jump_Land',Math.max(0,(t-.64)/.36),1-blend)
       lift=4 * .50 * air * (1-air)
-    }else if(motion==='squat'){
-      const depth=.5-.5*Math.cos(elapsed*2.85)
-      sample('Idle_Loop',phase(2),1-depth)
-      sample('Crouch_Idle_Loop',phase(2),depth)
+    }else if(motion==='crouch'){
+      const clip = 'Crouch_Idle_Loop'
+      sample(clip, (elapsed / actions[clip].getClip().duration) % 1)
+    }else if(motion==='swing'){
+      const duration = actions.Sword_Attack.getClip().duration
+      const t = elapsed % (duration + .45)
+      const weight = THREE.MathUtils.smoothstep(t,0,.12) * (1-THREE.MathUtils.smoothstep(t,duration-.14,duration))
+      sample('Sword_Attack',Math.min(.999,t/duration),weight)
+      sample('Sword_Idle', (elapsed/actions.Sword_Idle.getClip().duration)%1,1-weight)
     }else if(motion==='run') sample('Sprint_Loop',phase(9.5))
     else if(motion==='walk') sample('Walk_Loop',phase(5.45))
     else sample('Idle_Loop',preview?0:phase(2))
@@ -56,7 +62,7 @@ function motionController(group, body, clips) {
     for(const i of feet) ground=Math.min(ground,body.applyBoneTransform(i,v.fromBufferAttribute(pos,i)).y)
     group.position.y=lift-ground
     group.updateMatrixWorld(true)
-    return elapsed * ({walk:5.45, run:9.5, squat:2.85, jump:4.13}[motion] || 0)
+    return elapsed * ({walk:5.45, run:9.5, swing:3.17, crouch:2.14, jump:4.13}[motion] || 0)
   }
 }
 
@@ -154,6 +160,7 @@ export async function createAthlete(scene) {
   const uniforms=makeMaterials(body)
   const pose=motionController(group,body,animations)
   const clothing = createGarment(body)
+  const dress = equip(group,body,clothing.garment)
   const sources=outlets(clothing.garment,uniforms)
   const legs = ['l', 'r'].map((side) => {
     const joints = ['thigh', 'calf', 'foot'].map(k=>group.getObjectByName(k+'_'+side))
@@ -177,12 +184,13 @@ export async function createAthlete(scene) {
   return (state, dt) => {
     uniforms.skinTint.value.fromArray(tones[look.tone],1)
     hairTint.set(look.color === 'Original' ? 0xffffff : colors[look.color])
-    if (look.color !== 'Original') hairTint.multiplyScalar(5)
+    if (look.color !== 'Original') hairTint.multiplyScalar(look.color === 'Blonde' ? 3.1 : 5)
     facialHair.material.color.copy(hairTint)
     hair.forEach((mesh, i) => {
       mesh.visible = i === look.style
       mesh.material.color.copy(hairTint)
     })
+    dress(look.outfit,state.motion)
     const phase = pose(state,dt)
     if (!state.preview) clothing.update(state,dt,phase)
     legs.forEach((leg) => leg.update())

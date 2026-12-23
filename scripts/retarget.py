@@ -45,6 +45,8 @@ doc, binary, data = load(sys.argv[2])
 target = frames(doc)
 seen = set()
 for clip in doc['animations']:
+    if clip['name'] == 'Crouch_Idle_Loop':
+        continue
     for channel in clip['channels']:
         track = channel['target']
         if track['path'] != 'rotation':

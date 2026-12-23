@@ -10,6 +10,6 @@ export const tones = {
   Deep: ['#633824', .54,.48,.5],
   Ebony: ['#42251e', .29,.27,.33]
 }
-export const defaults = {style:0, color:'Original', tone:'Original'}
+export const defaults = {style:0, color:'Blonde', tone:'Fair', outfit:'Athletic'}
 export const look = {...defaults}
 
