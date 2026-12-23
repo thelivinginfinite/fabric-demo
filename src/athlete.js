@@ -1,3 +1,4 @@
+import { createGarment } from './garment.js'
 import * as THREE from 'three'
 import { asset } from './assets.js'
 import { makeMaterials } from './materials.js'
@@ -55,6 +56,7 @@ function motionController(group, body, clips) {
     for(const i of feet) ground=Math.min(ground,body.applyBoneTransform(i,v.fromBufferAttribute(pos,i)).y)
     group.position.y=lift-ground
     group.updateMatrixWorld(true)
+    return elapsed * ({walk:5.45, run:9.5, squat:2.85, jump:4.13}[motion] || 0)
   }
 }
 
@@ -151,7 +153,8 @@ export async function createAthlete(scene) {
   group.traverse(node=>{if(node.isMesh) {node.castShadow=node.receiveShadow=true;node.frustumCulled=false}})
   const uniforms=makeMaterials(body)
   const pose=motionController(group,body,animations)
-  const sources=outlets(body,uniforms)
+  const clothing = createGarment(body)
+  const sources=outlets(clothing.garment,uniforms)
   const legs = ['l', 'r'].map((side) => {
     const joints = ['thigh', 'calf', 'foot'].map(k=>group.getObjectByName(k+'_'+side))
     const [hip, knee, ankle, toe] = Array.from({ length: 4 }, () => vector())
@@ -180,7 +183,8 @@ export async function createAthlete(scene) {
       mesh.visible = i === look.style
       mesh.material.color.copy(hairTint)
     })
-    pose(state,dt)
+    const phase = pose(state,dt)
+    if (!state.preview) clothing.update(state,dt,phase)
     legs.forEach((leg) => leg.update())
     uniforms.clock.value = state.time
     uniforms.wet.value.set(state.stain.bladder, state.stain.bowel)

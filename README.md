@@ -33,12 +33,12 @@ The number keys 1–5 select stand, walk, run, jump and squat. Space pauses or r
 ## What is modeled
 
 - `src/simulation.js` tracks mL in two reservoirs, a shared absorbent core, fabric and runoff. Uptake depends on remaining capacity, flow limit, seal and movement. The solver uses substeps no longer than 1/120 second. Test parameters are in the exported product and organ tables.
-- `src/athlete.js` plays Quaternius idle, walk, sprint and jump clips on the native female skeleton. Squats blend idle and crouch. Only pelvis translation and joint rotations are animated to preserve bone lengths. The garment shader uses bind-space coordinates.
+- `src/athlete.js` plays Quaternius idle, walk, sprint and jump clips on the native female skeleton. Squats blend idle and crouch. The clips use world-space rotation changes relative to each skeleton?s rest pose, baked with `scripts/retarget.py` (NumPy). Only pelvis translation and joint rotations are animated to preserve bone lengths. The garment shader uses bind-space coordinates.
 - `src/materials.js` renders separate wetting fronts, stains, surface films and streaks in garment coordinates. The optional overlay shows approximate product coverage. It is a visualization over the pants.
 - `src/runoff.js` emits liquid parcels with momentum, gravity and approximate tapered leg and shoe collisions. They form continuous jets, separate droplets and splashes. A 2.24 m square depth grid tracks spreading and ripples. Runoff includes liquid still in the air.
 - `src/anatomy.js` renders the bladder and bowel on separate 3D canvases. The illustrations respond to changes in remaining volume.
 
-This is an illustrative real-time model. Product capacities, tissue geometry, solid fraction, flow rates, material responses and exercise loads are assumptions for visual comparison. The clothing follows the body surface, so accumulated solids do not change its silhouette. The model does not simulate solid escape, evaporation or full fluid and textile mechanics. It does not predict individual continence or verify commercial product performance.
+This is an illustrative real-time model. Product capacities, tissue geometry, solid fraction, flow rates, material responses and exercise loads are assumptions for visual comparison. Accumulated solids displace a separate skinned garment surface. Its sag, sway and compression are illustrative. The model does not simulate solid escape, evaporation or full fluid and textile mechanics. It does not predict individual continence or verify commercial product performance.
 
 ## Assets
 

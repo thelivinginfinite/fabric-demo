@@ -180,9 +180,9 @@ export function makeMaterials(body) {
 
   body.material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms)
-    shader.vertexShader = 'varying vec3 cloth;\n' + shader.vertexShader.replace(
+    shader.vertexShader = 'attribute vec3 clothRest; varying vec3 cloth;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>',
-      '#include <begin_vertex>\ncloth=position+vec3(0.,0.,.114);'
+      '#include <begin_vertex>\ncloth=clothRest+vec3(0.,0.,.114);'
     )
     shader.fragmentShader = fabric + pants + 'uniform vec3 skinTint;\n' +
       shader.fragmentShader.replace('#include <color_fragment>', `
