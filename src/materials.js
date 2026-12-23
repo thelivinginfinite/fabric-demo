@@ -54,14 +54,21 @@ const pants = `
   // The front and back of the core fill from separate application points.
   vec3 protection(vec3 textile,vec3 p, float thread) {
     float x=abs(p.x),y=p.y,z=p.z;
-    float back=1.-smoothstep(.02,.15,z);
-    float top=fit<1.5?.982:(fit<2.5?1.031:1.051);
-    float shape=min(top-y,y-.775-(1.-.55*back)*.118*smoothstep(.025,.171,x));
-    float padWidth=.045+.019*smoothstep(.82,.93,y);
-    float padEnd=mix(.935,.966,back)-y-.03*pow(x/.073, 4.);
-    float liner=min(min(padWidth-x,padEnd),y-.797);
+    // Native bind space. The thighs separate just below y=.86.
+    // A continuous rise from the gusset keeps both openings off the legs.
+    float back=1.-smoothstep(.025,.16,z);
+    float side=smoothstep(.04,.185,x);
+    float top=(fit<1.5?1.005:(fit<2.5?1.031:1.051))+.012*back+.004*side;
+    float rise=smoothstep(.012,.175,x);
+    float frontCut=mix(.093,.065,step(1.5,fit));
+    float rearCut=mix(.052,.029,step(1.5,fit));
+    float opening=.869+mix(frontCut,rearCut,back)*rise;
+    opening+=.011*smoothstep(.008,.055,x)*(1.-side);
+    float shape=min(top-y,y-opening);
+    float padWidth=.036+.025*smoothstep(.868,.952,y);
+    float padEnd=mix(.965,.993,back)-y-.026*pow(x/.063,4.);
+    float liner=min(min(padWidth-x,padEnd),y-.870-.024*smoothstep(.01,.06,x));
     if(fit==1.)shape=liner;
-    if(fit==0.)shape-=.045*smoothstep(.046,.147,x)*(1.-smoothstep(.876,.91,y));
     vec3 tint=mix(vec3(.184,.456,.58),vec3(.56,.771,.843),step(.5,fit));
     float crease=.5+.5*sin(510.*x+154.*z+4.*sin(y*91.));
     if(fit>=2.)tint*=.83+.17*crease;
@@ -78,8 +85,8 @@ const pants = `
     vec3 panel=vec3(.6,.85,.898)*(1.-channel*.23);
     tint=mix(tint,panel,smoothstep(-.001,.001,liner));
     float variation=(noise2(vec2(x*37.,y*43.))-.5)*.014;
-    float liquid=length(vec3(p.x,y-.831,z-.14)*vec3(1.,.79,.6))+variation;
-    float heavy=length(vec3(p.x,y-.831,z-.046)*vec3(1.,.79,.6))+variation;
+    float liquid=length(vec3(p.x,y-.872,z-.14)*vec3(1.,.79,.6))+variation;
+    float heavy=length(vec3(p.x,y-.872,z-.046)*vec3(1.,.79,.6))+variation;
     float urine=1.-smoothstep(-.025,.005,liquid-.133*sqrt(core.x));
     float stool=1.-smoothstep(-.021,.004,heavy-.135*sqrt(core.y));
     tint=mix(tint,vec3(.72,.505,.132),urine*.88);

@@ -40,7 +40,7 @@ function motionController(group, body, clips) {
       sample('Jump_Loop',air,blend)
       if(t<.5) sample('Jump_Start',Math.min(.999,t/.36),1-blend)
       else sample('Jump_Land',Math.max(0,(t-.64)/.36),1-blend)
-      lift=1.36*air*(1-air)
+      lift=4 * .50 * air * (1-air)
     }else if(motion==='squat'){
       const depth=.5-.5*Math.cos(elapsed*2.85)
       sample('Idle_Loop',phase(2),1-depth)
