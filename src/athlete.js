@@ -1,243 +1,59 @@
 import * as THREE from 'three'
 import { asset } from './assets.js'
 import { makeMaterials } from './materials.js'
-import { fitAppearance } from './appearance.js'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { hairMeshes, look, colors, tones } from './appearance.js'
 
 const vector = (...args) => new THREE.Vector3(...args)
-const quat = () => new THREE.Quaternion()
-const { sin, cos, PI, max } = Math
+const {sin} = Math
 
-// Periodic, cubic interpolation through hip, shin and toe pitch angles
-// from heel strike to push-off, recovery and the next heel strike.
-const runCycle = [
-  [0.66, 0.04, 0],
-  [0.39, -0.31, 0],
-  [-0.12, -0.56, 0.41],
-  [-0.32, -0.95, 0.89],
-  [0.07, -1.62, 1.18],
-  [0.73, -1.31, 0.99],
-  [1.13, -0.59, 0.32],
-  [0.97, -0.08, 0.07],
-]
-const walkCycle = [
-  [0.42, 0.3, -0.13],
-  [0.26, -0.01, 0],
-  [0.02, -0.08, 0],
-  [-0.24, -0.29, 0.07],
-  [-0.34, -0.54, 0.34],
-  [-0.05, -0.72, 0.62],
-  [0.41, -0.32, 0.17],
-  [0.51, 0.19, 0],
-]
-function sample(sequence, t, axis) {
-  const i = Math.floor(t)
-  const f = t - i
-  const read = (j) => sequence[(i + j + 8) % 8][axis]
-  const a = read(-1),
-    b = read(0),
-    c = read(1),
-    d = read(2)
-  return b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)))
-}
-
-// The mesh pack stores metre-scale bind positions, welded normals, UVs,
-// four joint indices and weights per vertex, then 16-bit triangle indices.
-function geometryFor(data, [, vertices, count, offset]) {
-  const g = new THREE.BufferGeometry()
-  function read(Type, stride) {
-    const a = new Type(data, offset, stride * vertices)
-    offset += a.byteLength
-    return new THREE.BufferAttribute(a, stride)
+function motionController(group, body, clips) {
+  const mixer = new THREE.AnimationMixer(group)
+  const actions = {}
+  for (const clip of clips) {
+    const action = mixer.clipAction(clip).play()
+    action.paused = true
+    action.setLoop(THREE.LoopOnce, 1)
+    action.clampWhenFinished = true
+    actions[clip.name] = action
   }
-  g.setAttribute('position', read(Float32Array, 3))
-  g.setAttribute('normal', read(Float32Array, 3))
-  g.setAttribute('uv', read(Float32Array, 2))
-  g.setAttribute('skinIndex', read(Uint8Array, 4))
-  g.setAttribute('skinWeight', read(Float32Array, 4))
-  g.setIndex(new THREE.BufferAttribute(new Uint16Array(data, offset, count), 1))
-  return g
-}
-
-// Model the retained solid as a chain of compressible lobes. Their pressure
-// spreads over the seat panel before skinning, including the shadow mesh.
-function seatPanel(mesh) {
-  const g = mesh.geometry, p = g.attributes.position
-  const rest = p.array.slice()
-  const panel = []
-  for (let i = 0; i < p.count; i++) {
-    if (Math.abs(p.getX(i)) < .16 && p.getY(i) > .69 && p.getY(i) < 1.03 && p.getZ(i) < .115)
-      panel.push(i)
+  const feet = []
+  const pos = body.geometry.attributes.position
+  for(let i=0;i<pos.count;i++) if(pos.getY(i)<.105) feet.push(i)
+  const v = vector()
+  let last='', elapsed=0
+  function sample(name, phase, weight=1){
+    const a = actions[name]
+    a.time = phase * a.getClip().duration
+    a.setEffectiveWeight(weight)
   }
-  let last = 0, shift = 0, compression = 0
-  return (state, dt) => {
-    const volume = state.solid
-    if (!volume && !last) return
-    const speed = {stand:0, walk:5.45, run:9.5, jump:4.13, squat:2.85}[state.motion]
-    const phase = speed * state.time
-    const follow = 1 - Math.exp(-dt * 12)
-    shift += (Math.sin(phase) * .011 - shift) * follow
-    compression += ((1 - Math.cos(phase)) * (state.motion === 'squat' ? .22 : .09) - compression) * follow
-    const scale = Math.cbrt(Math.min(volume,320) / 100)
-    const width = .041 * (1 + compression) + .021 * scale + .01 * state.spec.seal
-    const depth = .066 * scale * (1 - compression) * (1 - .22 * state.spec.seal)
-    for (const i of panel) {
-      const x = rest[i*3], y = rest[i*3+1], z = rest[i*3+2]
-      const rear = 1 - THREE.MathUtils.smoothstep(z,.008,.11)
-      const along = y - .857 + .018 * scale - .035 * compression
-      let pressure = 0
-      for (let j = -1; j <= 1; j++) {
-        const dx = (x - shift - j * .009) / width
-        const dy = (along - j * .038 * scale) / (.037 + .011 * scale)
-        pressure += Math.exp(-dx*dx-dy*dy) * (j === 0 ? .61 : .43)
-      }
-      const offset = depth * rear * pressure
-      p.setXYZ(i,x + offset*x*1.9,y - offset*.48,z - offset)
-    }
-    last = volume
-    p.needsUpdate = true
-    g.computeVertexNormals()
-  }
-}
-
-function makeRig(scene, data, kit, materials) {
-  const bones = {},
-    rest = {},
-    meshes = {}
-  const group = new THREE.Group()
-  for (const [name, , point] of kit.joints) {
-    const b = (bones[name] = new THREE.Bone())
-    b.name = name
-    rest[name] = vector(...point)
-    b.position.copy(rest[name])
-  }
-  for (const [name, parent] of kit.joints) {
-    if (parent) {
-      bones[name].position.sub(rest[parent])
-      bones[parent].add(bones[name])
-    } else group.add(bones[name])
-  }
-  group.updateMatrixWorld(true)
-  const rig = new THREE.Skeleton(kit.joints.map(([name]) => bones[name]))
-  for (const info of kit.meshes) {
-    const name = info[0]
-    const mesh = new THREE.SkinnedMesh(geometryFor(data, info), materials[name])
-    group.add(mesh)
-    mesh.bind(rig)
-    mesh.frustumCulled = false
-    mesh.castShadow = !['Eyes', 'Brow'].includes(name)
-    mesh.receiveShadow = true
-    if (name === 'Hair')
-      mesh.customDepthMaterial = new THREE.MeshDepthMaterial({
-        depthPacking: THREE.RGBADepthPacking,
-        map: materials.Hair.map,
-        alphaTest: 0.4,
-      })
-    meshes[name] = mesh
-  }
-  scene.add(group)
-  return { bones, rest, meshes, group }
-}
-
-// Solve limb rotations from the measured neutral pose, preserving the rig's
-// bone lengths. Positions for both feet are evaluated before grounding.
-function motionController({ bones: b, rest: r, group }) {
-  const blend = { stand: 1, walk: 0, run: 0, jump: 0, squat: 0 }
-  let stride = 0,
-    exercise = 0,
-    previous = 'stand'
-  const sides = [1, -1].map((s) => {
-    const suffix = s > 0 ? '.L' : '.R'
-    const joint = (k) => b[k + suffix]
-    const segment = (a, c) => r[c + suffix].clone().sub(r[a + suffix])
-    const thigh = segment('upperleg01', 'lowerleg01')
-    const calf = segment('lowerleg01', 'foot')
-    const arm = segment('upperarm01', 'lowerarm01')
-    const forearm = segment('lowerarm01', 'wrist')
-    return { s, joint, thigh, calf, arm, forearm }
-  })
-  const target = vector(),
-    upper = quat(),
-    lower = quat(),
-    body = quat()
-  const orientation = (q, segment, x, z, a) => {
-    target.set(x, -cos(a), sin(a) + z).normalize()
-    return q.setFromUnitVectors(segment.clone().normalize(), target)
-  }
-  return function pose(state, dt) {
-    const { time, motion } = state
-    if (previous !== motion || time === 0) exercise = 0
-    if (time === 0) stride = 0
-    previous = motion
-    for (const k in blend) {
-      const factor = time === 0 ? 1 : 1 - Math.exp(-dt * 10)
-      blend[k] += ((motion === k ? 1 : 0) - blend[k]) * factor
-    }
-    const { run, walk, jump, squat, stand } = blend
-    stride += dt * (run * 9.5 + walk * 5.45)
-    exercise += dt
-    const deep = squat * (0.5 - 0.5 * cos(2.85 * exercise))
-    const jumpCycle = (exercise % 1.52) / 1.52
-    const crouch =
-      jump *
-      (jumpCycle < 0.3
-        ? sin((jumpCycle * PI) / 0.3) ** 2
-        : jumpCycle > 0.65 && jumpCycle < 0.95
-          ? sin(((jumpCycle - 0.65) * PI) / 0.3) ** 2
-          : 0)
-    const flight = jump * max(0, 1 - ((jumpCycle - 0.475) / 0.175) ** 2)
-    const tilt = 0.5 * deep + 0.31 * crouch + 0.18 * run + 0.045 * walk + 0.013 * sin(time * 2.6)
-    const twist = (0.12 * walk + 0.235 * run) * cos(stride) + 0.038 * stand
-    const lean = 0.027 * stand + 0.036 * walk * sin(stride)
-    b.spine04.rotation.set(0.45 * tilt, twist * 0.5, lean * 0.55)
-    b.spine02.rotation.set(0.55 * tilt, twist * 0.5, lean * 0.45)
-    b.neck01.rotation.set(-tilt * 0.46, -twist * 0.4, -lean * 0.4)
-    b.head.rotation.set(-tilt * 0.39 - 0.017, -twist * 0.29 + 0.075 * stand, -lean * 0.5)
-    body.copy(b.spine04.quaternion).multiply(b.spine02.quaternion)
-    let ground = -Infinity
-    for (const { s, joint, thigh, calf, arm, forearm } of sides) {
-      const cycle = s * cos(stride + 0.62)
-      const phase = (stride * 4) / PI + (s > 0 ? 0 : 4)
-      const angle = (k) => run * sample(runCycle, phase, k) + walk * sample(walkCycle, phase, k)
-      const hip = 0.037 + angle(0) + 1.18 * deep + 0.64 * crouch + 0.24 * flight + 0.065 * stand * s
-      const knee = -0.023 + angle(1) - 0.55 * deep - 0.41 * crouch - 0.1 * flight + 0.065 * stand * s
-      const toePitch = angle(2) + 0.49 * flight
-      orientation(
-        upper,
-        thigh,
-        s * (0.128 * stand + 0.07 * jump + 0.116 * squat + 0.17 * deep + 0.025 * walk - 0.045 * run),
-        0,
-        hip,
-      )
-      orientation(lower, calf, s * (0.069 * stand + 0.046 * jump + 0.12 * squat - 0.154 * deep), 0, knee)
-      joint('upperleg01').quaternion.copy(upper)
-      joint('lowerleg01').quaternion.copy(upper).invert().multiply(lower)
-      const foot = quat().setFromEuler(new THREE.Euler(toePitch, 0.08 * s, 0))
-      joint('foot').quaternion.copy(lower).invert().multiply(foot)
-      const dy = -thigh.clone().applyQuaternion(upper).y - calf.clone().applyQuaternion(lower).y
-      const height =
-        toePitch < 0 ? 0.086 - 0.031 * sin(toePitch) : 0.086 * cos(toePitch) + 0.147 * sin(toePitch)
-      ground = max(ground, dy + height)
-      // Counter-swing at the shoulders. The hands curl during running.
-      const swing = -(0.43 * walk + 0.73 * run) * cycle
-      const lift = 1.65 * deep - 0.67 * crouch + 2.53 * flight
-      const armPitch = -0.14 + swing + lift - 0.24 * run + 0.055 * stand * s + 0.019 * sin(time * 2.4)
-      const elbowPitch = armPitch + 0.25 + 0.14 * walk + 1.14 * run + 0.12 * crouch
-      orientation(upper, arm, s * (0.31 + 0.25 * flight - 0.07 * run), 0, armPitch)
-      orientation(lower, forearm, s * (0.12 - 0.4 * deep - 0.52 * run - 0.16 * walk), 0, elbowPitch)
-      joint('upperarm01').quaternion.copy(body).invert().multiply(upper)
-      joint('lowerarm01').quaternion.copy(upper).invert().multiply(lower)
-      joint('wrist').rotation.set(0.03, -0.13 * s, -s * 0.017)
-      for (let digit = 2; digit <= 5; digit++) {
-        for (let link = 1; link <= 3; link++)
-          joint('finger' + digit + '-' + link).rotation.z = -s * (0.26 + 0.52 * run + 0.032 * (digit - 2))
-      }
-    }
-    const sit = -0.395 * sin(1.18 * deep + 0.64 * crouch) + 0.423 * sin(0.55 * deep + 0.41 * crouch)
-    group.position.set(
-      0.021 * sin(stride) * (run + walk) + 0.017 * stand,
-      ground - 0.9137 + 0.239 * flight + 0.045 * run * sin(stride) ** 2,
-      -0.09 + sit,
-    )
+  return ({motion,preview},dt)=>{
+    if(!preview && last!==motion){elapsed=0;last=motion}
+    if(!preview) elapsed+=dt
+    for(const a of Object.values(actions)) a.setEffectiveWeight(0)
+    let lift=0
+    const phase = speed => (elapsed*speed/(2*Math.PI))%1
+    if(motion==='jump'){
+      const t=phase(4.13)
+      const air=THREE.MathUtils.clamp((t-.31)/.38,0,1)
+      const blend=THREE.MathUtils.smoothstep(t,.26,.36)-THREE.MathUtils.smoothstep(t,.64,.74)
+      sample('Jump_Loop',air,blend)
+      if(t<.5) sample('Jump_Start',Math.min(.999,t/.36),1-blend)
+      else sample('Jump_Land',Math.max(0,(t-.64)/.36),1-blend)
+      lift=1.36*air*(1-air)
+    }else if(motion==='squat'){
+      const depth=.5-.5*Math.cos(elapsed*2.85)
+      sample('Idle_Loop',phase(2),1-depth)
+      sample('Crouch_Idle_Loop',phase(2),depth)
+    }else if(motion==='run') sample('Sprint_Loop',phase(9.5))
+    else if(motion==='walk') sample('Walk_Loop',phase(5.45))
+    else sample('Idle_Loop',preview?0:phase(2))
+    mixer.update(0)
+    group.position.y=0
+    group.updateMatrixWorld(true)
+    let ground=Infinity
+    for(const i of feet) ground=Math.min(ground,body.applyBoneTransform(i,v.fromBufferAttribute(pos,i)).y)
+    group.position.y=lift-ground
     group.updateMatrixWorld(true)
   }
 }
@@ -247,7 +63,7 @@ function outlets(mesh, uniforms) {
   function find(x, y, z) {
     let dist = Infinity,
       nearest
-    const aim = vector(x, y, z),
+    const aim = vector(x, y, z-.114),
       p = vector()
     for (let i = 0; i < vertices.count; i++) {
       const d = p.fromBufferAttribute(vertices, i).distanceToSquared(aim)
@@ -284,6 +100,7 @@ function outlets(mesh, uniforms) {
         vector()
           .fromBufferAttribute(vertices, vertex)
           .toArray(samples, 4 * (35 * (2 * k + j) + i))
+        samples[4 * (35 * (2 * k + j) + i)+2]+=.114
         return vertex
       }),
     )
@@ -314,19 +131,26 @@ function outlets(mesh, uniforms) {
 }
 
 export async function createAthlete(scene) {
-  const [kit, data, { materials, uniforms }] = await Promise.all([
-    fetch(asset('athlete/kit.json')).then((r) => r.json()),
-    fetch(asset('athlete/kit.bin')).then((r) => r.arrayBuffer()),
-    makeMaterials(),
-  ])
-  const rig = makeRig(scene, data, kit, materials)
-  const pose = motionController(rig)
-  const portrait = motionController(rig)
-  const updateAppearance = fitAppearance(rig, uniforms)
-  const sources = outlets(rig.meshes.Pants, uniforms)
-  const deform = seatPanel(rig.meshes.Pants)
-  const legs = ['L', 'R'].map((side) => {
-    const joints = ['upperleg01', 'lowerleg01', 'foot'].map((k) => rig.bones[k + '.' + side])
+  const {scene: group, animations} = await new GLTFLoader().loadAsync(asset('hero.glb'))
+  scene.add(group)
+  const body=group.getObjectByName('Superhero_Female')
+  const hair=hairMeshes.map(name=>group.getObjectByName('Hair_'+name))
+  // These two hair meshes ship on the taller rig. Align their head-only
+  // bindings to the female scalp without changing any body vertices.
+  for(const mesh of hair.slice(3)){
+    const head = mesh.skeleton.bones.findIndex(b=>b.name==='Head')
+    const align = new THREE.Matrix4().makeTranslation(0,-.043,-.004)
+      .multiply(new THREE.Matrix4().makeTranslation(0,1.73,0))
+      .multiply(new THREE.Matrix4().makeScale(1.075,1.035,1.09))
+      .multiply(new THREE.Matrix4().makeTranslation(0,-1.73,0))
+    mesh.skeleton.boneInverses[head]=body.skeleton.boneInverses[head].clone().multiply(align)
+  }
+  group.traverse(node=>{if(node.isMesh) {node.castShadow=node.receiveShadow=true;node.frustumCulled=false}})
+  const uniforms=makeMaterials(body)
+  const pose=motionController(group,body,animations)
+  const sources=outlets(body,uniforms)
+  const legs = ['l', 'r'].map((side) => {
+    const joints = ['thigh', 'calf', 'foot'].map(k=>group.getObjectByName(k+'_'+side))
     const [hip, knee, ankle, toe] = Array.from({ length: 4 }, () => vector())
     return {
       toe,
@@ -340,20 +164,23 @@ export async function createAthlete(scene) {
         joints[0].getWorldPosition(hip)
         joints[1].getWorldPosition(knee)
         joints[2].getWorldPosition(ankle)
-        joints[2].localToWorld(toe.set(0, -0.04, 0.138))
+        group.getObjectByName('ball_leaf_'+side).getWorldPosition(toe)
       },
     }
   })
   return (state, dt) => {
-    updateAppearance()
-    if(state.preview) portrait(state,0)
-    else pose(state, dt)
-    deform(state, dt)
+    uniforms.skinTint.value.fromArray(tones[look.tone],1)
+    hair.forEach((mesh,i)=>{
+      mesh.visible=i===look.style
+      mesh.material.color.set(look.color==='Original'?0xffffff:colors[look.color])
+      if(look.color!=='Original')mesh.material.color.multiplyScalar(5)
+    })
+    pose(state,dt)
     legs.forEach((leg) => leg.update())
     uniforms.clock.value = state.time
     uniforms.wet.value.set(state.stain.bladder, state.stain.bowel)
     uniforms.draining.value.set(state.flow.bladder, state.flow.bowel)
-    uniforms.padding.value = state.spec.thickness + state.saturation * 0.006
+
     uniforms.overlay.value = state.overlay
     uniforms.fit.value = state.spec.fit
     uniforms.core.value.set(state.core.bladder, state.core.bowel).divideScalar(state.spec.capacity)

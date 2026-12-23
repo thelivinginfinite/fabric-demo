@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { asset } from './assets.js'
+
 
 const fabric = `
   varying vec3 cloth;
@@ -36,9 +36,7 @@ const top = `
   // Small reflective chevrons at center chest
   float mark = hem(abs(y-1.347+.45*x)-.004,.0018)*step(x,.014)*front;
   dye = mix(dye,vec3(.72,.95,1.),mark);
-  vec3 skin = mix(vec3(.59,.32,.19), diffuseColor.rgb * vec3(.91,.75,.66),smoothstep(.25,.95,diffuseColor.a));
-  skin *= 1. - .18*hem(edge,.004);
-  skin *= .74+.26*smoothstep(1.061,1.09,y+step(.24,x));
+  vec3 skin = diffuseColor.rgb;
   diffuseColor.rgb=mix(skin*skinTint,dye,jersey);
   diffuseColor.a=1.;
 `
@@ -159,91 +157,42 @@ const pantsColor = `
   if(overlay)diffuseColor.rgb=protection(diffuseColor.rgb,cloth,thread);
 `
 
-export async function makeMaterials() {
-  const loader = new THREE.TextureLoader()
-  const maps = {}
-  await Promise.all(
-    ['Top', 'Hair', 'Brow', 'Eyes', 'Shoes'].map(async (name) => {
-      const map = await loader.loadAsync(asset('athlete/' + name + '.webp'))
-      map.colorSpace = THREE.SRGBColorSpace
-      map.anisotropy = 4
-      maps[name] = map
-    }),
-  )
+export function makeMaterials(body) {
   const uniforms = {
     skinTint: {value:new THREE.Vector3(1,1,1)},
-    hairTint: {value:new THREE.Color()},
+
     wet: { value: new THREE.Vector2() },
     clock: { value: 0 },
     draining: { value: new THREE.Vector2() },
-    padding: { value: 0 },
+
     core: { value: new THREE.Vector2() },
     fit: { value: 0 },
     overlay: { value: false },
     seams: { value: null },
   }
-  function surface(map, roughness, options = {}) {
-    return new THREE.MeshStandardMaterial({ map: maps[map] || null, roughness, ...options })
-  }
-  const materials = {
-    Top: surface('Top', 0.56),
-    Pants: surface(null, 0.75, { side: THREE.DoubleSide }),
-    Shoes: surface('Shoes', 0.66, { side: THREE.DoubleSide }),
-    Brow: surface('Brow', 0.9, { color: 0x544640, alphaTest: 0.18, side: THREE.DoubleSide }),
-    Eyes: surface('Eyes', 0.27),
-    Hair: surface('Hair', 0.53, { alphaTest: 0.12, side: THREE.DoubleSide }),
-  }
-  for (const m of ['Top', 'Pants']) {
-    const lower = m === 'Pants'
-    materials[m].customProgramCacheKey = () => m
-    materials[m].onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, uniforms)
-      s.vertexShader =
-        'varying vec3 cloth; uniform float padding;\n' +
-        s.vertexShader.replace(
-          '#include <begin_vertex>',
-          `
-          #include <begin_vertex>
-          cloth=position;
-          ${
-            lower
-              ? `float pad=(1.-smoothstep(.035,.154,abs(position.x)))*(1.-smoothstep(.046,.155,abs(position.y-.866)));
-          transformed += normal*padding*pad;`
-              : ''
-          }
-        `,
-        )
-      s.fragmentShader =
-        fabric +
-        (lower ? pants : 'uniform vec3 skinTint;\n') +
-        s.fragmentShader.replace('#include <color_fragment>', lower ? pantsColor : top).replace(
-          '#include <roughnessmap_fragment>',
-          `
-          #include <roughnessmap_fragment>
-          ${lower ? 'roughnessFactor=mix(.76,.26,soaked)-.11*water.z;' : 'roughnessFactor=mix(.54,.7,jersey);'}
-        `,
-        )
-    }
-  }
-  materials.Hair.onBeforeCompile = (s) => {
-    s.uniforms.hairTint = uniforms.hairTint
-    s.fragmentShader = 'uniform vec3 hairTint;\n' + s.fragmentShader.replace(
-      '#include <color_fragment>',
-      `
-      float strand = pow(dot(diffuseColor.rgb,vec3(.37,.43,.2)),.39);
-      diffuseColor.rgb=vec3(.076,.085,.107)+vec3(1.06,1.13,1.21)*strand;
-      diffuseColor.rgb*=hairTint;
-    `,
+
+  body.material.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, uniforms)
+    shader.vertexShader = 'varying vec3 cloth;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\ncloth=position+vec3(0.,0.,.114);'
     )
+    shader.fragmentShader = fabric + pants + 'uniform vec3 skinTint;\n' +
+      shader.fragmentShader.replace('#include <color_fragment>', `
+        float surfaceRoughness = -1.;
+        if(cloth.y < 1.068){
+          ${pantsColor}
+          surfaceRoughness=mix(.76,.26,soaked)-.11*water.z;
+          if(cloth.y<.108) diffuseColor.rgb=vec3(.012,.058,.071);
+        }else{
+          ${top}
+          if(jersey>.5) surfaceRoughness=.54;
+        }
+        diffuseColor.a=1.;
+      `).replace('#include <roughnessmap_fragment>', `
+        #include <roughnessmap_fragment>
+        if(surfaceRoughness>=0.) roughnessFactor=surfaceRoughness;
+      `)
   }
-  materials.Shoes.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace(
-      '#include <color_fragment>',
-      `
-      diffuseColor.rgb=mix(vec3(.014,.056,.065),vec3(.7,.765,.80),
-        smoothstep(.024,.44,dot(diffuseColor.rgb,vec3(.29,.48,.23))));
-    `,
-    )
-  }
-  return { materials, uniforms }
+  return uniforms
 }

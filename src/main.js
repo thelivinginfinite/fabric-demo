@@ -307,7 +307,7 @@ $('#looks').innerHTML = [
   ['style','Hairstyle',styles],['color','Hair color',Object.keys(colors)],['tone','Skin tone',Object.keys(tones)]
 ].map(([key,title,items])=>`<div><h3>${title}<output id="${key}Value"></output></h3>
   <div class="palette ${key}">${items.map((item,i)=>`<button data-key="${key}" data-option="${key==='style'?i:item}"
-    title="${item}" aria-label="${item}" style="--sample:${colors[item]||tones[item]?.[0]||'transparent'}">${key==='style'?item:''}</button>`).join('')}</div></div>`).join('')
+    title="${item}" aria-label="${item}" style="--sample:${(key==='tone'?tones[item][0]:colors[item])||'transparent'}">${key==='style'?item:''}</button>`).join('')}</div></div>`).join('')
 function refreshLook(){
   for(const el of all('[data-key]')){
     const key=el.dataset.key
