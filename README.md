@@ -20,6 +20,8 @@ Open the local Vite URL in a WebGL 2 browser. The app uses local assets and make
 
 ## Try a test
 
+Choose **Appearance** (the person icon on small screens) to try hairstyles, hair colors and skin tones. Drag to orbit or select **Back view**. **Apply** keeps the look during this session. **Original** restores the starting options, and Escape cancels edits. The simulation pauses during preview.
+
 1. Start with **Underwear** and press **Trigger release**. The 250 mL preset exceeds the 120 mL core capacity. The displayed volumes settle near 120 mL retained, 9 mL on fabric and 121 mL runoff while standing.
 2. Use the eye icon to show the product and its wet core over the clothing. Choose **Run** or **Squat** to test a change in activity. Drag to orbit or pinch to zoom. The wave button brings the camera down to the floor.
 3. Select another product to start clean at the default fullness levels. Leave the motion unchanged for a direct comparison. With **Brief** and **Stand**, the same 250 mL release fits inside the 450 mL core.

@@ -1,0 +1,26 @@
+#appearance { color:var(--teal);background:var(--tint);margin-right:6px }
+.editing :is(.side,#motions,.camera,.view-hint,.toolbar > :not(#appearance)){display:none}
+#stylist{position:absolute;top:var(--margin);left:var(--outside);width:320px;z-index:2;padding:20px;background:white;border-radius:18px;box-shadow:var(--float)}
+#stylist :is(h2,h3,.actions),.palette{display:flex;align-items:center;justify-content:space-between}
+#stylist h3{margin:20px 0 10px;font-size:14px;font-weight:550}
+#stylist output{font-size:13px}
+#looks .style{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#looks .style button,.actions button{background:#eff4f7;height:38px;font-size:13px}
+#looks .style [aria-pressed=true]{background:var(--tint);color:var(--teal);box-shadow:inset 0 0 0 1.5px currentColor}
+.palette:not(.style) button{width:32px;height:32px;border-radius:50%;background:var(--sample);box-shadow:inset 0 0 0 1px #16273a14}
+.palette:not(.style) [aria-pressed=true]{outline:2px solid var(--teal);outline-offset:2px}
+.actions{margin-top:26px;gap:10px}
+.actions button{flex:1}
+#apply{background:var(--teal);color:white}
+#turn{left:50%;transform:translateX(-50%);padding:10px 18px}
+@media(min-width:781px){.editing #stage{left:320px}}
+@media(max-width:1100px){#appearance span{display:none}#appearance{margin:0;padding:4px}}
+@media(max-width:780px){
+ .editing main{display:flex;flex-direction:column}
+ .editing #stage{order:-1;height:45dvh;min-height:290px}
+ #stylist{position:static;width:100%;padding:12px 16px}
+ #stylist h3{margin:10px 0 8px}
+ .actions{margin-top:16px}
+ #turn{bottom:8px;padding:6px 12px}
+}
+@media(max-width:418px){#elapsed{display:none}}

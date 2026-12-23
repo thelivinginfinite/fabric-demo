@@ -144,10 +144,24 @@ export async function createStudio(canvas) {
   const runoff = createRunoff(scene)
   const pose = await createAthlete(scene)
   return {
+    portrait(active,back=false) {
+      controls.minDistance=active ? .5 : 1.1
+      if(!active)return view()
+      controls.target.set(0,1.565,0)
+      camera.position.set(-.38,1.64,back?-1.19:1.19)
+      controls.update()
+    },
     frame(state, dt) {
       const { sources, legs } = pose(state, dt)
       updateFeet(legs)
       runoff.update(dt, sources, legs)
+      if(state.preview){
+        camera.zoom=1
+        camera.updateProjectionMatrix()
+        controls.update()
+        renderer.render(scene,camera)
+        return
+      }
       // Widen framing for overhead motion while preserving user orbit/zoom.
       const target = state.motion === 'jump' ? 1 : 0
       tracking += (target - tracking) * (state.time === 0 ? 1 : 1 - Math.exp(-dt * 6))

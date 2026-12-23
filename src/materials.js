@@ -39,7 +39,7 @@ const top = `
   vec3 skin = mix(vec3(.59,.32,.19), diffuseColor.rgb * vec3(.91,.75,.66),smoothstep(.25,.95,diffuseColor.a));
   skin *= 1. - .18*hem(edge,.004);
   skin *= .74+.26*smoothstep(1.061,1.09,y+step(.24,x));
-  diffuseColor.rgb=mix(skin,dye,jersey);
+  diffuseColor.rgb=mix(skin*skinTint,dye,jersey);
   diffuseColor.a=1.;
 `
 
@@ -171,6 +171,8 @@ export async function makeMaterials() {
     }),
   )
   const uniforms = {
+    skinTint: {value:new THREE.Vector3(1,1,1)},
+    hairTint: {value:new THREE.Color()},
     wet: { value: new THREE.Vector2() },
     clock: { value: 0 },
     draining: { value: new THREE.Vector2() },
@@ -213,7 +215,7 @@ export async function makeMaterials() {
         )
       s.fragmentShader =
         fabric +
-        (lower ? pants : '') +
+        (lower ? pants : 'uniform vec3 skinTint;\n') +
         s.fragmentShader.replace('#include <color_fragment>', lower ? pantsColor : top).replace(
           '#include <roughnessmap_fragment>',
           `
@@ -224,11 +226,13 @@ export async function makeMaterials() {
     }
   }
   materials.Hair.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace(
+    s.uniforms.hairTint = uniforms.hairTint
+    s.fragmentShader = 'uniform vec3 hairTint;\n' + s.fragmentShader.replace(
       '#include <color_fragment>',
       `
       float strand = pow(dot(diffuseColor.rgb,vec3(.37,.43,.2)),.39);
       diffuseColor.rgb=vec3(.076,.085,.107)+vec3(1.06,1.13,1.21)*strand;
+      diffuseColor.rgb*=hairTint;
     `,
     )
   }

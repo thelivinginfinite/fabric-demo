@@ -1,4 +1,6 @@
 import './style.css'
+import './appearance.css'
+import {styles,colors,tones,look,defaults} from './appearance.js'
 import { asset } from './assets.js'
 import {
   createElement,
@@ -26,6 +28,7 @@ import {
   Eye,
   EyeOff,
   Square,
+  UserRound,
 } from 'lucide'
 import { createStudio } from './studio.js'
 import { createOrgan } from './anatomy.js'
@@ -47,6 +50,7 @@ const icon = (shape) =>
   createElement(shape, { width: 20, height: 20, 'stroke-width': 1.9, 'aria-hidden': 'true' })
 const upper = (text) => text[0].toUpperCase() + text.slice(1)
 const symbols = {
+  user: UserRound,
   'circle-help': CircleHelp,
   'chevron-down': ChevronDown,
   'shield-check': ShieldCheck,
@@ -297,7 +301,58 @@ for (const el of all('[data-rate]'))
 document.addEventListener('click', (e) => {
   if (!e.target.closest('.speed')) hideMenu()
 })
+let saved, back=false
+const preview = Object.assign(Object.create(sim), {time:0, motion:'stand',preview:true})
+$('#looks').innerHTML = [
+  ['style','Hairstyle',styles],['color','Hair color',Object.keys(colors)],['tone','Skin tone',Object.keys(tones)]
+].map(([key,title,items])=>`<div><h3>${title}<output id="${key}Value"></output></h3>
+  <div class="palette ${key}">${items.map((item,i)=>`<button data-key="${key}" data-option="${key==='style'?i:item}"
+    title="${item}" aria-label="${item}" style="--sample:${colors[item]||tones[item]?.[0]||'transparent'}">${key==='style'?item:''}</button>`).join('')}</div></div>`).join('')
+function refreshLook(){
+  for(const el of all('[data-key]')){
+    const key=el.dataset.key
+    el.setAttribute('aria-pressed',String(look[key])===el.dataset.option)
+    $('#'+key+'Value').textContent=key==='style'?'':look[key]
+  }
+}
+for(const el of all('[data-key]'))el.onclick=()=>{
+  const {key,option}=el.dataset
+  look[key]=key==='style'?Number(option):option
+  refreshLook()
+}
+function finish(apply){
+  if(!apply)Object.assign(look,saved)
+  saved=null
+  document.body.classList.remove('editing')
+  $('#stylist').hidden=$('#turn').hidden=true
+  studio.portrait(false)
+  $('#appearance').focus()
+}
+$('#appearance').onclick=()=>{
+  if(saved)return finish(false)
+  saved={...look}
+  back=false
+  setFloor(false)
+  document.body.classList.add('editing')
+  $('#stylist').hidden=$('#turn').hidden=false
+  $('#turn span').textContent='Back view'
+  refreshLook()
+  studio.portrait(true)
+  window.scrollTo(0,0)
+}
+$('#turn').onclick=()=>{
+  back=!back
+  studio.portrait(true,back)
+  $('#turn span').textContent=back?'Front view':'Back view'
+}
+$('#original').onclick=()=>{Object.assign(look,defaults);refreshLook()}
+$('#cancel').onclick=()=>finish(false)
+$('#apply').onclick=()=>finish(true)
 document.addEventListener('keydown', (e) => {
+  if(saved){
+    if(e.key==='Escape')finish(false)
+    return
+  }
   if (dialog.open || e.altKey || e.metaKey || e.ctrlKey) return
   if (e.key === 'Escape') {
     if (!$('#rates').hidden) hideMenu()
@@ -315,11 +370,11 @@ function start() {
   function frame(now) {
     const elapsed = Math.max(0, Math.min(0.1, (now - last) / 1000))
     last = now
-    const dt = paused || dialog.open ? 0 : elapsed * speed
+    const dt = paused || dialog.open || saved ? 0 : elapsed * speed
     const active = !!sim.event
     sim.step(dt)
     if (active !== !!sim.event) buttons()
-    studio.frame(sim, dt)
+    studio.frame(saved?preview:sim, dt)
     if (now > next || active !== !!sim.event) {
       next = now + 48
       const clock = [Math.floor(sim.time / 60), Math.floor(sim.time % 60)]
@@ -335,6 +390,7 @@ measurements()
 async function init() {
   try {
     studio = await createStudio($('#scene'))
+    $('#appearance').disabled=false
     for (const kind of Object.keys(organs)) views[kind] = createOrgan($('#' + kind + '-model'), kind)
     studio.frame(sim, 0)
     $('#loading').hidden = true
