@@ -1,8 +1,8 @@
 import { equip } from './wardrobe.js'
-import { createGarment, crouchDepth } from './garment.js'
+import { knightPanel, createGarment, crouchDepth } from './garment.js'
 import * as THREE from 'three'
 import { asset } from './assets.js'
-import { makeMaterials } from './materials.js'
+import { makeMaterials, knightMaterial } from './materials.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { hairMeshes, look, colors, tones } from './appearance.js'
 
@@ -164,6 +164,11 @@ export async function createAthlete(scene) {
   const clothing = createGarment(body)
   const dress = equip(group,body,clothing.garment,animations)
   const sources=outlets(clothing.garment,uniforms)
+  const trousers=group.getObjectByName('Female_Knight_Female_Legs')
+  const deformKnight=knightPanel(trousers)
+  const knightUniforms={...uniforms,seams:{value:null}}
+  knightMaterial(trousers,knightUniforms)
+  const knightSources=outlets(trousers,knightUniforms)
   const legs = ['l', 'r'].map((side) => {
     const joints = ['thigh', 'calf', 'foot'].map(k=>group.getObjectByName(k+'_'+side))
     const [hip, knee, ankle, toe] = Array.from({ length: 4 }, () => vector())
@@ -189,13 +194,16 @@ export async function createAthlete(scene) {
     if (look.color !== 'Original') hairTint.multiplyScalar(look.color === 'Blonde' ? 3.1 : 5)
     facialHair.material.color.copy(hairTint)
     hair.forEach((mesh, i) => {
-      mesh.visible = i === look.style && look.outfit !== 'Armored'
+      mesh.visible = i === look.style && (look.outfit !== 'Armored' || !look.armor.includes('Head_Armet'))
       mesh.material.color.copy(hairTint)
     })
     let phase
-    dress(look.outfit,state.motion,()=>{phase=pose(state,dt)},state.overlay)
+    dress(look.outfit,state.motion,()=>{phase=pose(state,dt)},look.armor)
 
-    if (!state.preview) clothing.update(state,dt,phase)
+    if (!state.preview) {
+      clothing.update(state,dt,phase)
+      deformKnight(state,dt,phase)
+    }
     legs.forEach((leg) => leg.update())
     uniforms.clock.value = state.time
     uniforms.wet.value.set(state.stain.bladder, state.stain.bowel)
@@ -204,6 +212,6 @@ export async function createAthlete(scene) {
     uniforms.overlay.value = state.overlay
     uniforms.fit.value = state.spec.fit
     uniforms.core.value.set(state.core.bladder, state.core.bowel).divideScalar(state.spec.capacity)
-    return { sources: sources(state), legs }
+    return { sources: trousers.visible ? knightSources(state) : sources(state), legs }
   }
 }

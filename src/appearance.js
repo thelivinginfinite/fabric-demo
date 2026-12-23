@@ -10,6 +10,10 @@ export const tones = {
   Deep: ['#633824', .54,.48,.5],
   Ebony: ['#42251e', .29,.27,.33]
 }
-export const defaults = {style:0, color:'Blonde', tone:'Fair', outfit:'Athletic'}
+export const armorPieces = {
+  Head_Armet:'Helmet', Acc_Pauldrons_Round:'Pauldrons', Body_Armor:'Breastplate',
+  Arms:'Arm guards', Arms_Bracer:'Bracers', Female_Legs:'Knight pants', Female_Feet:'Boots'
+}
+export const defaults = {style:0, color:'Blonde', tone:'Fair', outfit:'Armored', armor:Object.keys(armorPieces).join(',')}
 export const look = {...defaults}
 

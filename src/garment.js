@@ -20,6 +20,11 @@ export function createGarment(body) {
   body.parent.add(garment)
   for (const mesh of [body, garment]) mesh.geometry.setAttribute('clothRest', rest)
 
+  return { garment, update: createPanel(garment, original, lower) }
+}
+
+export function createPanel(garment, original, lower) {
+  const rest = original.attributes.position
   const position = garment.geometry.attributes.position
   const normal = garment.geometry.attributes.normal
   const panel = [...new Set(lower)].filter(i =>
@@ -86,7 +91,7 @@ export function createGarment(body) {
     }
     normal.needsUpdate = position.needsUpdate = true
   }
-  return { garment, update }
+  return update
 }
 
 export function crouchDepth(phase) {
@@ -96,4 +101,42 @@ export function crouchDepth(phase) {
 function smooth(a,b,x) {
   const t = Math.max(0, Math.min(1, (x-a)/(b-a)))
   return t*t*(3-2*t)
+}
+
+// The Knight export packs trousers and rigid plates in a single indexed
+// mesh. Follow the connected surface from the waistband across UV seams.
+export function knightPanel(mesh) {
+  const original = mesh.geometry
+  const p = original.attributes.position
+  const index = original.index.array
+  const weld = new Map()
+  const parent = Array.from({length:p.count},(_,i)=>i)
+  function root(i){
+    while(parent[i]!==i)i=parent[i]
+    return i
+  }
+  let waist=0
+  for(let i=0;i<p.count;i++){
+    const key=[p.getX(i),p.getY(i),p.getZ(i)].map(v=>Math.round(v*1e5)).join('/')
+    if(weld.has(key))parent[i]=weld.get(key)
+    else weld.set(key,i)
+    if(p.getY(i)>p.getY(waist))waist=i
+  }
+  for(let i=0;i<index.length;i+=3){
+    const a=root(index[i])
+    parent[root(index[i+1])]=a
+    parent[root(index[i+2])]=a
+  }
+  const cloth=[], metal=[]
+  for(let i=0;i<index.length;i+=3){
+    const part=root(index[i])===root(waist)?cloth:metal
+    part.push(index[i],index[i+1],index[i+2])
+  }
+  const g=mesh.geometry=original.clone()
+  g.setAttribute('clothRest',p)
+  g.setIndex([...cloth,...metal])
+  g.clearGroups()
+  g.addGroup(0,cloth.length,0)
+  g.addGroup(cloth.length,metal.length,1)
+  return createPanel(mesh,original,cloth)
 }

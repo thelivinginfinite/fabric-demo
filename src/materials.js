@@ -109,7 +109,12 @@ const pants = `
        +(noise2(uv*550.)-.5)*.004;
     float front=mix(1.,-1.,heavy);
     float bias=front*.012+.011*sin(y*39.);
-    float d=length(vec3((p.x-bias)*1.06,(y-.818)*.93,(z-front*.041)*.89)) + fuzz;
+    // The looser Knight cloth sits farther out and higher on the seat.
+    #ifdef KNIGHT_CLOTH
+      float d=length(vec3((p.x-bias)*.94,(y-.873)*.85,(z-front*.097)*.72))+fuzz;
+    #else
+      float d=length(vec3((p.x-bias)*1.06,(y-.818)*.93,(z-front*.041)*.89))+fuzz;
+    #endif
     float size = radius-d;
     float reach = min(.745, (.018+sqrt(amount)*mix(.063,.033,heavy)) * (1.-side*.15));
     float del=clamp((.815-y)/.7,0.,1.);
@@ -135,6 +140,20 @@ const pants = `
     return vec3(edge,stain,glint);
   }
 `
+const staining = `
+  vec3 water=exposure(cloth,wet.x,0.,draining.x);
+  vec3 matter=exposure(cloth,wet.y,1.,draining.y);
+  float soaked=max(water.x,matter.x);
+  diffuseColor.rgb*=mix(vec3(1.),vec3(.67,.644,.489),water.x);
+  diffuseColor.rgb*=mix(vec3(1.),vec3(.9,.786,.445),water.y);
+  diffuseColor.rgb*=1.-.14*water.x*(1.-smoothstep(.1,.34,water.y));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.345,.193,.081)*shade,matter.x*.77);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.119,.052,.021)*shade*(.72+.56*thread),matter.y*.99);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.49,.308,.077),.48*water.z);
+  diffuseColor.rgb+=vec3(.29,.244,.136)*pow(water.z+matter.z*.63,4.);
+  if(overlay)diffuseColor.rgb=protection(diffuseColor.rgb,cloth,thread);
+`
+
 const pantsColor = `
   float x=abs(cloth.x),y=cloth.y,z=cloth.z;
   float leg = .095+(.94-y)*.11;
@@ -151,19 +170,8 @@ const pantsColor = `
   float stretch=sin(y*155.+sin(x*37.)+sin(z*22.))*.013;
   shade *= 1.+stretch*(1.-smoothstep(.02,.082,abs(y-.512)));
   diffuseColor.rgb=vec3(.734,.77,.816)*shade*(.968+.056*thread);
-  vec3 water=exposure(cloth,wet.x,0.,draining.x);
-  vec3 matter=exposure(cloth,wet.y,1.,draining.y);
-  float soaked=max(water.x,matter.x);
-  diffuseColor.rgb*=mix(vec3(1.),vec3(.67,.644,.489),water.x);
-  diffuseColor.rgb*=mix(vec3(1.),vec3(.9,.786,.445),water.y);
-  diffuseColor.rgb*=1.-.14*water.x*(1.-smoothstep(.1,.34,water.y));
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.345,.193,.081)*shade,matter.x*.77);
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.119,.052,.021)*shade*(.72+.56*thread),matter.y*.99);
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.49,.308,.077),.48*water.z);
-  diffuseColor.rgb+=vec3(.29,.244,.136)*pow(water.z+matter.z*.63,4.);
-  if(overlay)diffuseColor.rgb=protection(diffuseColor.rgb,cloth,thread);
+  ${staining}
 `
-
 export function makeMaterials(body) {
   const uniforms = {
     skinTint: {value:new THREE.Vector3(1,1,1)},
@@ -202,4 +210,33 @@ export function makeMaterials(body) {
       `)
   }
   return uniforms
+}
+
+// Preserve the Knight cloth's albedo, weave and normal map. The adjacent
+// armor group continues to use the original unmodified PBR material.
+export function knightMaterial(mesh, uniforms) {
+  const plate=mesh.material
+  const textile=plate.clone()
+  textile.defines={...textile.defines,KNIGHT_CLOTH:1}
+  mesh.material=[textile,plate]
+  textile.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms, uniforms)
+    shader.vertexShader='attribute vec3 clothRest; varying vec3 cloth;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\ncloth=clothRest+vec3(0.,0.,.114);')
+    shader.fragmentShader=fabric+pants+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      float y=cloth.y;
+      float thread=noise2(cloth.xy*760.);
+      float shade=clamp(.36+diffuseColor.r*1.6,.36,.93);
+      vec3 dry=diffuseColor.rgb;
+      ${staining}
+      if(!overlay){
+        diffuseColor.rgb*=1.-.33*water.x;
+        diffuseColor.rgb=mix(diffuseColor.rgb,dry*vec3(.29,.15,.085),matter.x*.75);
+      }
+    `).replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      roughnessFactor=mix(roughnessFactor,.23,soaked);
+    `)
+  }
 }

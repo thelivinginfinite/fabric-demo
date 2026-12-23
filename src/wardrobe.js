@@ -18,6 +18,7 @@ function whiteCloth(source, ranger){
 }
 
 export function equip(group,body,leggings,animations) {
+  const brows = group.getObjectByName('Eyebrows')
   const eyes = group.getObjectByName('Eyes')
   eyes.material.onBeforeCompile = s => {
     s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `
@@ -80,7 +81,7 @@ export function equip(group,body,leggings,animations) {
   })
   const cache = new Map()
   function cover(mesh, keep){
-    const original = mesh.geometry.index
+    const original = cache.get('Athletic')[mesh===body ? 0 : 1]
     const p = mesh.geometry.attributes.position
     const visible=[]
     for(let i=0;i<original.count;i+=3){
@@ -93,9 +94,25 @@ export function equip(group,body,leggings,animations) {
   for(const name of ['Ranger','Peasant']){
     cache.set(name,[cover(body,(x,y)=>(y>1.463 && x<.095) || (name==='Ranger' && x>.63)),cover(leggings,(_,y)=>y>(name==='Ranger'?.48:.38))])
   }
+  // Cache body sections independently of the accessory toggles.
+  function underArmor(active){
+    const helmet=active.has('Head_Armet'), chest=active.has('Body_Armor')
+    const arms=active.has('Arms'), legs=active.has('Female_Legs'), boots=active.has('Female_Feet')
+    const key=[helmet,chest,arms,legs,boots].join(':')
+    if(!cache.has(key)){
+      const upper=cover(body,(x,y)=>{
+        if(y>1.47 && x<.105)return !helmet
+        if(x>.155 && y>1.29)return !arms
+        return !chest
+      })
+      const lower=cover(leggings,(_,y)=>(!legs || y<.466) && (!boots || y>.465))
+      cache.set(key,[upper,lower])
+    }
+    return cache.get(key)
+  }
   let last
   let gripping=false
-  return (outfit,motion,pose,overlay)=>{
+  return (outfit,motion,pose,armor)=>{
     if(gripping)wrist.quaternion.copy(savedWrist)
     if(gripping)for(const [bone,,saved] of grip)bone.quaternion.copy(saved)
     pose()
@@ -110,18 +127,18 @@ export function equip(group,body,leggings,animations) {
       group.updateMatrixWorld(true)
     }
     const armored=outfit==='Armored'
-    const key=outfit+overlay
+    const key=outfit+armor
     if(last===key)return
     last=key
-    const base=armored?'Knight':outfit
+    const active=new Set(armor.split(','))
     for(const mesh of pieces){
-      mesh.visible=mesh.name.startsWith('Female_'+base+'_') &&
-        !(armored && overlay && mesh.name.endsWith('_Legs'))
+      mesh.visible=armored ? active.has(mesh.name.replace('Female_Knight_','')) :
+        mesh.name.startsWith('Female_'+outfit+'_')
     }
-    // The Knight set includes its own helmet, gloves, trousers and boots.
-    body.visible=!armored
-    leggings.visible=!armored || overlay
-    const [upper,lower]=cache.get(armored?'Ranger':base)
+    brows.visible=eyes.visible=!armored || !active.has('Head_Armet')
+    const [upper,lower]=armored ? underArmor(active) : cache.get(outfit)
+    body.visible=upper.count>0
+    leggings.visible=lower.count>0
     body.geometry.setIndex(upper)
     leggings.geometry.setIndex(lower)
   }

@@ -29,3 +29,9 @@
 #looks .outfit button {width:48%;border-radius:9px;background:#eff4f7;font-size:13px}
 #looks .outfit [aria-pressed=true] {background:var(--tint);color:var(--teal)}
 @media(max-width:780px){#stylist{max-height:none}}
+
+#armorControls:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin:14px 0 0;padding:0;border:0}
+#armorControls legend{font-size:14px;font-weight:550;margin-bottom:6px}
+#armorControls label{display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;min-height:25px}
+#armorControls input{accent-color:var(--teal);width:16px;height:16px;margin:0}
+#stylist .actions{position:sticky;bottom:-20px;background:white;padding:10px 0}

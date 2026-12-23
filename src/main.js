@@ -1,6 +1,6 @@
 import './style.css'
 import './appearance.css'
-import {styles,colors,tones,look,defaults} from './appearance.js'
+import {styles,colors,tones,look,defaults,armorPieces} from './appearance.js'
 import { asset } from './assets.js'
 import {
   createElement,
@@ -308,8 +308,21 @@ $('#looks').innerHTML = [
 ].map(([key,title,items])=>`<div><h3>${title}<output id="${key}Value"></output></h3>
   <div class="palette ${key}">${items.map((item,i)=>`<button data-key="${key}" data-option="${key==='style'?i:item}"
     title="${item}" aria-label="${item}" style="--sample:${(key==='tone'?tones[item][0]:colors[item])||'transparent'}">${key==='style'||key==='outfit'?item:''}</button>`).join('')}</div></div>`).join('')
+const armorControls = document.createElement('fieldset')
+armorControls.id='armorControls'
+armorControls.innerHTML='<legend>Armor pieces</legend>'+Object.entries(armorPieces).map(([id,label])=>
+  `<label><input type="checkbox" value="${id}">${label}</label>`).join('')
+$('#looks').firstElementChild.after(armorControls)
+armorControls.onchange=()=>{
+  look.armor=Array.from(armorControls.querySelectorAll(':checked'),el=>el.value).join(',')
+  fullLook=true
+  studio.portrait(true,back,true)
+}
 let fullLook = false
 function refreshLook(){
+  armorControls.hidden=look.outfit!=='Armored'
+  const active = look.armor.split(',')
+  for(const el of armorControls.querySelectorAll('input'))el.checked=active.includes(el.value)
   for(const el of all('[data-key]')){
     const key=el.dataset.key
     el.setAttribute('aria-pressed',String(look[key])===el.dataset.option)
@@ -334,14 +347,14 @@ function finish(apply){
 $('#appearance').onclick=()=>{
   if(saved)return finish(false)
   saved={...look}
-  fullLook=false
+  fullLook=look.outfit==='Armored'
   back=false
   setFloor(false)
   document.body.classList.add('editing')
   $('#stylist').hidden=$('#turn').hidden=false
   $('#turn span').textContent='Back view'
   refreshLook()
-  studio.portrait(true)
+  studio.portrait(true,back,fullLook)
   window.scrollTo(0,0)
 }
 $('#turn').onclick=()=>{
@@ -349,7 +362,7 @@ $('#turn').onclick=()=>{
   studio.portrait(true,back,fullLook)
   $('#turn span').textContent=back?'Front view':'Back view'
 }
-$('#original').onclick=()=>{Object.assign(look,defaults);refreshLook()}
+$('#original').onclick=()=>{Object.assign(look,defaults);refreshLook();fullLook=true;studio.portrait(true,back,true)}
 $('#cancel').onclick=()=>finish(false)
 $('#apply').onclick=()=>finish(true)
 document.addEventListener('keydown', (e) => {
