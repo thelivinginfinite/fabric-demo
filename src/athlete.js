@@ -135,6 +135,9 @@ export async function createAthlete(scene) {
   scene.add(group)
   const body=group.getObjectByName('Superhero_Female')
   const hair=hairMeshes.map(name=>group.getObjectByName('Hair_'+name))
+  // Quaternius combines the brows and lashes in one mesh.
+  const facialHair = group.getObjectByName("Eyebrows")
+  const hairTint = new THREE.Color()
   // These two hair meshes ship on the taller rig. Align their head-only
   // bindings to the female scalp without changing any body vertices.
   for(const mesh of hair.slice(3)){
@@ -170,10 +173,12 @@ export async function createAthlete(scene) {
   })
   return (state, dt) => {
     uniforms.skinTint.value.fromArray(tones[look.tone],1)
-    hair.forEach((mesh,i)=>{
-      mesh.visible=i===look.style
-      mesh.material.color.set(look.color==='Original'?0xffffff:colors[look.color])
-      if(look.color!=='Original')mesh.material.color.multiplyScalar(5)
+    hairTint.set(look.color === 'Original' ? 0xffffff : colors[look.color])
+    if (look.color !== 'Original') hairTint.multiplyScalar(5)
+    facialHair.material.color.copy(hairTint)
+    hair.forEach((mesh, i) => {
+      mesh.visible = i === look.style
+      mesh.material.color.copy(hairTint)
     })
     pose(state,dt)
     legs.forEach((leg) => leg.update())
