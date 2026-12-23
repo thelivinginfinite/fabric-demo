@@ -143,6 +143,19 @@ export async function createStudio(canvas) {
   const updateFeet = floor(scene)
   const runoff = createRunoff(scene)
   const pose = await createAthlete(scene)
+  // Prepare hidden outfit variants before the first interactive frame.
+  // compileAsync includes invisible meshes but does not upload their maps.
+  const maps = new Set()
+  scene.traverse(node => {
+    if (!node.isSkinnedMesh) return
+    for (const material of [node.material].flat()) {
+      for (const value of Object.values(material)) {
+        if (value?.isTexture) maps.add(value)
+      }
+    }
+  })
+  for (const map of maps) renderer.initTexture(map)
+  await renderer.compileAsync(scene, camera)
   return {
     portrait(active,back=false,full=false) {
       controls.minDistance=active ? .5 : 1.1

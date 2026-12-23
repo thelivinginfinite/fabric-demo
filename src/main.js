@@ -315,8 +315,8 @@ armorControls.innerHTML='<legend>Armor pieces</legend>'+Object.entries(armorPiec
 $('#looks').firstElementChild.after(armorControls)
 armorControls.onchange=()=>{
   look.armor=Array.from(armorControls.querySelectorAll(':checked'),el=>el.value).join(',')
+  if(!fullLook) studio.portrait(true,back,true)
   fullLook=true
-  studio.portrait(true,back,true)
 }
 let fullLook = false
 function refreshLook(){

@@ -94,21 +94,25 @@ export function equip(group,body,leggings,animations) {
   for(const name of ['Ranger','Peasant']){
     cache.set(name,[cover(body,(x,y)=>(y>1.463 && x<.095) || (name==='Ranger' && x>.63)),cover(leggings,(_,y)=>y>(name==='Ranger'?.48:.38))])
   }
-  // Cache body sections independently of the accessory toggles.
+  // Keep the two index buffers independent. A helmet or arm change
+  // should never upload a new set of triangles for the leggings.
+  const tops = new Map(), bottoms = new Map()
   function underArmor(active){
     const helmet=active.has('Head_Armet'), chest=active.has('Body_Armor')
     const arms=active.has('Arms'), legs=active.has('Female_Legs'), boots=active.has('Female_Feet')
-    const key=[helmet,chest,arms,legs,boots].join(':')
-    if(!cache.has(key)){
-      const upper=cover(body,(x,y)=>{
+    const topKey=[helmet,chest,arms].join(':')
+    const bottomKey=[legs,boots].join(':')
+    if(!tops.has(topKey)){
+      tops.set(topKey,cover(body,(x,y)=>{
         if(y>1.47 && x<.105)return !helmet
         if(x>.155 && y>1.29)return !arms
         return !chest
-      })
-      const lower=cover(leggings,(_,y)=>(!legs || y<.466) && (!boots || y>.465))
-      cache.set(key,[upper,lower])
+      }))
     }
-    return cache.get(key)
+    if(!bottoms.has(bottomKey)){
+      bottoms.set(bottomKey,cover(leggings,(_,y)=>y<.466 ? !boots : !legs))
+    }
+    return [tops.get(topKey),bottoms.get(bottomKey)]
   }
   let last
   let gripping=false
@@ -139,7 +143,7 @@ export function equip(group,body,leggings,animations) {
     const [upper,lower]=armored ? underArmor(active) : cache.get(outfit)
     body.visible=upper.count>0
     leggings.visible=lower.count>0
-    body.geometry.setIndex(upper)
-    leggings.geometry.setIndex(lower)
+    if(body.geometry.index!==upper) body.geometry.setIndex(upper)
+    if(leggings.geometry.index!==lower) leggings.geometry.setIndex(lower)
   }
 }
