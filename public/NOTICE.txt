@@ -7,6 +7,12 @@ Quaternius Modular Weapons Pack, Sword (CC0)
 https://quaternius.com/packs/medievalweapons.html
 Quaternius Universal Animation Library Standard (CC0)
 https://quaternius.com/packs/universalanimationlibrary.html
+Quaternius Ultimate Animated Character Pack, adapted Goblin Male and animations (CC0)
+https://quaternius.com/packs/ultimatedanimatedcharacter
+Quaternius Medieval Village Pack, adapted buildings and props (CC0)
+https://opengameart.org/content/lowpoly-medieval-village-pack
+Quaternius Ultimate Nature Pack, adapted trees, rocks and plants (CC0)
+https://opengameart.org/content/low-poly-nature-pack-1
 
 three
 

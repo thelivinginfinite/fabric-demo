@@ -142,7 +142,9 @@ export async function createStudio(canvas) {
   lighting(scene, renderer)
   const updateFeet = floor(scene)
   const runoff = createRunoff(scene)
-  const pose = await createAthlete(scene)
+  const player = new THREE.Group()
+  scene.add(player)
+  const {pose, addClip} = await createAthlete(player)
   // Prepare hidden outfit variants before the first interactive frame.
   // compileAsync includes invisible meshes but does not upload their maps.
   const maps = new Set()
@@ -157,6 +159,19 @@ export async function createStudio(canvas) {
   for (const map of maps) renderer.initTexture(map)
   await renderer.compileAsync(scene, camera)
   return {
+    renderer, player, pose, addClip, environment: scene.environment,
+    field(world) {
+      controls.enabled = !world
+      if (world) {
+        world.add(player)
+      } else {
+        scene.add(player)
+        player.position.set(0, 0, 0)
+        player.rotation.set(0, 0, 0)
+        player.updateMatrixWorld(true)
+      }
+      resize()
+    },
     portrait(active,back=false,full=false) {
       controls.minDistance=active ? .5 : 1.1
       if(!active)return view()

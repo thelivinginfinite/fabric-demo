@@ -1,5 +1,6 @@
 import './style.css'
 import './appearance.css'
+import './adventure.css'
 import {styles,colors,tones,look,defaults,armorPieces} from './appearance.js'
 import { asset } from './assets.js'
 import {
@@ -29,6 +30,7 @@ import {
   EyeOff,
   Square,
   UserRound,
+  Swords,
 } from 'lucide'
 import { createStudio } from './studio.js'
 import { createOrgan } from './anatomy.js'
@@ -50,6 +52,7 @@ const icon = (shape) =>
   createElement(shape, { width: 20, height: 20, 'stroke-width': 1.9, 'aria-hidden': 'true' })
 const upper = (text) => text[0].toUpperCase() + text.slice(1)
 const symbols = {
+  swords: Swords,
   user: UserRound,
   'circle-help': CircleHelp,
   'chevron-down': ChevronDown,
@@ -366,6 +369,7 @@ $('#original').onclick=()=>{Object.assign(look,defaults);refreshLook();fullLook=
 $('#cancel').onclick=()=>finish(false)
 $('#apply').onclick=()=>finish(true)
 document.addEventListener('keydown', (e) => {
+  if (inGame) return
   if(saved){
     if(e.key==='Escape')finish(false)
     return
@@ -381,12 +385,55 @@ document.addEventListener('keydown', (e) => {
   }
   if (activities[e.key - 1]) motion(activities[e.key - 1])
 })
+let game, labMotion, inGame = false
+const adventure = $('#adventure')
+adventure.onclick = async () => {
+  if (inGame || saved) return
+  hideMenu()
+  adventure.disabled = true
+  adventure.querySelector('span').textContent = 'Loading…'
+  try {
+    if (!game) {
+      const { createGame } = await import('./game.js')
+      game = await createGame(studio, sim, leaveGame)
+    }
+    if (saved || dialog.open) return
+    labMotion = sim.motion
+    inGame = true
+    document.body.classList.add('playing')
+    window.scrollTo(0, 0)
+    game.enter()
+  } catch (error) {
+    console.error(error)
+    if (inGame) leaveGame()
+    $('#loading').textContent = 'Could not load the adventure. Try again.'
+    $('#loading').hidden = false
+    setTimeout(() => { $('#loading').hidden = true }, 3500)
+  } finally {
+    adventure.disabled = false
+    adventure.querySelector('span').textContent = 'Action RPG'
+  }
+}
+function leaveGame() {
+  inGame = false
+  sim.motion = labMotion
+  document.body.classList.remove('playing')
+  game.leave()
+  buttons()
+  measurements()
+  adventure.focus()
+}
 function start() {
   let last = performance.now(),
     next = 0
   function frame(now) {
     const elapsed = Math.max(0, Math.min(0.1, (now - last) / 1000))
     last = now
+    if (inGame) {
+      game.frame(elapsed)
+      requestAnimationFrame(frame)
+      return
+    }
     const dt = paused || dialog.open || saved ? 0 : elapsed * speed
     const active = !!sim.event
     sim.step(dt)
@@ -407,6 +454,7 @@ measurements()
 async function init() {
   try {
     studio = await createStudio($('#scene'))
+    adventure.disabled = false
     $('#appearance').disabled=false
     for (const kind of Object.keys(organs)) views[kind] = createOrgan($('#' + kind + '-model'), kind)
     studio.frame(sim, 0)

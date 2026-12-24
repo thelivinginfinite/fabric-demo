@@ -43,18 +43,20 @@ export function equip(group,body,leggings,animations) {
   const savedWrist=new THREE.Quaternion()
   const world=new THREE.Quaternion(), correction=new THREE.Quaternion()
   const blade=new THREE.Vector3(), target=new THREE.Vector3()
-  function carry(){
+  function carry(inField){
     // Bend the wrist with the grip, keeping the blade forward of the torso.
     savedWrist.copy(wrist.quaternion)
-    wrist.getWorldQuaternion(world)
+    // Carry relative to the character's facing, including when she turns in the field.
+    const inverseFacing = group.getWorldQuaternion(new THREE.Quaternion()).invert()
+    wrist.getWorldQuaternion(world).premultiply(inverseFacing)
     blade.copy(axis).applyQuaternion(world)
     target.copy(blade)
-    target.x=Math.min(.12,blade.x)
+    target.x=inField ? -.8 : Math.min(.12,blade.x)
     target.y=Math.max(-.42,blade.y)
     target.z=Math.max(.6,blade.z)
     target.normalize()
     correction.setFromUnitVectors(blade,target)
-    wrist.parent.getWorldQuaternion(world)
+    wrist.parent.getWorldQuaternion(world).premultiply(inverseFacing)
     wrist.quaternion.premultiply(correction.premultiply(world.clone().invert()).multiply(world))
   }
   const grip = animations.find(c=>c.name==='Sword_Idle').tracks
@@ -116,18 +118,19 @@ export function equip(group,body,leggings,animations) {
   }
   let last
   let gripping=false
-  return (outfit,motion,pose,armor)=>{
+  return (outfit,motion,pose,armor,hero)=>{
     if(gripping)wrist.quaternion.copy(savedWrist)
     if(gripping)for(const [bone,,saved] of grip)bone.quaternion.copy(saved)
     pose()
-    gripping=outfit!=='Athletic' && motion!=='swing'
+    const freeHands = hero && ['wash','dead','dodge'].includes(hero.action)
+    gripping=!freeHands && (outfit!=='Athletic' || !!hero) && motion!=='swing'
     sword.visible = gripping || motion==='swing'
     if(gripping){
       for(const [bone,closed,saved] of grip){
         saved.copy(bone.quaternion)
         bone.quaternion.copy(closed)
       }
-      carry()
+      carry(!!hero)
       group.updateMatrixWorld(true)
     }
     const armored=outfit==='Armored'

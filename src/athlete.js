@@ -2,6 +2,7 @@ import { equip } from './wardrobe.js'
 import { knightPanel, createGarment, crouchDepth } from './garment.js'
 import * as THREE from 'three'
 import { asset } from './assets.js'
+import { SWORD_IMPACT } from './adventure.js'
 import { makeMaterials, knightMaterial } from './materials.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { hairMeshes, look, colors, tones } from './appearance.js'
@@ -12,13 +13,14 @@ const {sin} = Math
 function motionController(group, body, clips) {
   const mixer = new THREE.AnimationMixer(group)
   const actions = {}
-  for (const clip of clips) {
+  function add(clip) {
     const action = mixer.clipAction(clip).play()
     action.paused = true
     action.setLoop(THREE.LoopOnce, 1)
     action.clampWhenFinished = true
     actions[clip.name] = action
   }
+  clips.forEach(add)
   const feet = []
   const pos = body.geometry.attributes.position
   for(let i=0;i<pos.count;i++) if(pos.getY(i)<.105) feet.push(i)
@@ -29,13 +31,21 @@ function motionController(group, body, clips) {
     a.time = phase * a.getClip().duration
     a.setEffectiveWeight(weight)
   }
-  return ({motion,preview},dt)=>{
+  function animate({motion,preview},dt,hero){
     if(!preview && last!==motion){elapsed=0;last=motion}
     if(!preview) elapsed+=dt
     for(const a of Object.values(actions)) a.setEffectiveWeight(0)
     let lift=0
     const phase = speed => (elapsed*speed/(2*Math.PI))%1
-    if(motion==='jump'){
+    const special = hero && {dodge:'Roll', dead:'Death01', wash:'Interact', attack:'Sword_Attack'}[hero.action]
+    if(special){
+      const t = Math.min(.999, hero.elapsed / hero.duration)
+      // The blade crosses forward at 28% of Sword_Attack. Spend more of the
+      // swing on that short cut and skip the trailing hold on repeated swings.
+      const cut = .28 + (t - SWORD_IMPACT) * .32
+      sample(special, special==='Sword_Attack' ? Math.min(t, Math.max(cut, 1.16*t-.32)) : t)
+      elapsed = hero.elapsed
+    }else if(motion==='jump'){
       const t=phase(4.13)
       const air=THREE.MathUtils.clamp((t-.31)/.38,0,1)
       const blend=THREE.MathUtils.smoothstep(t,.26,.36)-THREE.MathUtils.smoothstep(t,.64,.74)
@@ -61,11 +71,18 @@ function motionController(group, body, clips) {
     group.position.y=0
     group.updateMatrixWorld(true)
     let ground=Infinity
-    for(const i of feet) ground=Math.min(ground,body.applyBoneTransform(i,v.fromBufferAttribute(pos,i)).y)
+    if (special === 'Roll' || special === 'Death01') {
+      // During a roll or fall it can be the shoulders that touch the ground.
+      for (let i=0; i<pos.count; i+=4)
+        ground=Math.min(ground,body.applyBoneTransform(i,v.fromBufferAttribute(pos,i)).y)
+    } else {
+      for(const i of feet) ground=Math.min(ground,body.applyBoneTransform(i,v.fromBufferAttribute(pos,i)).y)
+    }
     group.position.y=lift-ground
     group.updateMatrixWorld(true)
     return elapsed * ({walk:5.45, run:9.5, swing:3.17, crouch:2.14, jump:4.13}[motion] || 0)
   }
+  return { animate, add }
 }
 
 function outlets(mesh, uniforms) {
@@ -160,7 +177,7 @@ export async function createAthlete(scene) {
   }
   group.traverse(node=>{if(node.isMesh) {node.castShadow=node.receiveShadow=true;node.frustumCulled=false}})
   const uniforms=makeMaterials(body)
-  const pose=motionController(group,body,animations)
+  const controller=motionController(group,body,animations)
   const clothing = createGarment(body)
   const dress = equip(group,body,clothing.garment,animations)
   const sources=outlets(clothing.garment,uniforms)
@@ -188,7 +205,7 @@ export async function createAthlete(scene) {
       },
     }
   })
-  return (state, dt) => {
+  function pose(state, dt, hero) {
     uniforms.skinTint.value.fromArray(tones[look.tone],1)
     hairTint.set(look.color === 'Original' ? 0xffffff : colors[look.color])
     if (look.color !== 'Original') hairTint.multiplyScalar(look.color === 'Blonde' ? 3.1 : 5)
@@ -198,20 +215,22 @@ export async function createAthlete(scene) {
       mesh.material.color.copy(hairTint)
     })
     let phase
-    dress(look.outfit,state.motion,()=>{phase=pose(state,dt)},look.armor)
+    dress(look.outfit,state.motion,()=>{phase=controller.animate(state,dt,hero)},look.armor,hero)
 
     if (!state.preview) {
       clothing.update(state,dt,phase)
       deformKnight(state,dt,phase)
     }
-    legs.forEach((leg) => leg.update())
     uniforms.clock.value = state.time
     uniforms.wet.value.set(state.stain.bladder, state.stain.bowel)
     uniforms.draining.value.set(state.flow.bladder, state.flow.bowel)
 
-    uniforms.overlay.value = state.overlay
+    uniforms.overlay.value = !hero && state.overlay
     uniforms.fit.value = state.spec.fit
     uniforms.core.value.set(state.core.bladder, state.core.bowel).divideScalar(state.spec.capacity)
+    if (hero) return
+    legs.forEach((leg) => leg.update())
     return { sources: trousers.visible ? knightSources(state) : sources(state), legs }
   }
+  return {pose, addClip: controller.add}
 }

@@ -93,6 +93,50 @@ try {
   await click('[data-motion="run"]')
   await page.waitForFunction(() => Number(document.querySelector('#bladder').value) < 375)
   await click('#reset')
+
+  await click('[data-product=pad]')
+  await click('#adventure')
+  await page.waitForSelector('#wash')
+  await page.keyboard.down('w')
+  await page.waitForFunction(() => document.querySelector('#location').textContent === 'Briarwood')
+  await page.keyboard.up('w')
+  assert.equal(await page.locator('#wash').isVisible(), false)
+  await page.waitForSelector('.foe.warning')
+  await page.keyboard.press('Escape')
+  const life = await page.locator('#hp').textContent()
+  await page.waitForTimeout(800)
+  assert.equal(await page.locator('#hp').textContent(), life)
+  await click('#resumeGame')
+  await page.waitForFunction(() => document.querySelector('#hp').textContent === '88 / 100')
+  await page.keyboard.down('f')
+  await page.waitForFunction(() => document.querySelector('#kills').textContent === '1')
+  await page.keyboard.up('f')
+  assert.equal(await page.locator('#experience').textContent(), '25 / 75 XP')
+  assert.notEqual(await page.locator('#cleanliness').textContent(), 'Clean')
+  await page.keyboard.down('s')
+  await page.waitForSelector('#wash')
+  await page.keyboard.up('s')
+  await page.keyboard.press('e')
+  await page.waitForFunction(() => document.querySelector('#cleanliness').textContent === 'Clean')
+  assert.equal(await page.locator('#hp').textContent(), '100 / 100')
+  await click('#returnLab')
+  assert.equal(await page.locator('[data-product=pad]').getAttribute('aria-pressed'), 'true')
+  for (const field of ['#retained', '#fabric', '#runoff']) assert.equal(await value(field), 0)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await click('#adventure')
+  assert.equal(await page.locator('#kills').textContent(), '1')
+  const stick = await page.locator('.joystick').boundingBox()
+  await page.mouse.move(stick.x + stick.width / 2, stick.y + stick.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(stick.x + stick.width / 2, stick.y)
+  await page.waitForSelector('#wash', {state:'hidden'})
+  await page.mouse.up()
+  await click('#roll')
+  await page.waitForSelector('#roll.cooling')
+  await click('#gamePause')
+  await click('#labExit')
+  await click('#reset')
   for (const [width, height] of [
     [1280, 720],
     [1024, 768],
@@ -121,7 +165,7 @@ try {
   }
   assert.deepEqual(errors, [])
   console.log(
-    'Browser checks passed for release, pause, reset, product, motion, camera, fullness and layout.',
+    'Browser checks passed for lab controls, layout, RPG movement, combat, pause, cleanup and return.',
   )
 } finally {
   await browser?.close()

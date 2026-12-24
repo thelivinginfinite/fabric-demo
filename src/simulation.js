@@ -44,6 +44,15 @@ export class Simulation {
     return this.retained / this.spec.capacity
   }
 
+  cleanUp() {
+    // Changing the product and washing the outfit leaves fullness and time intact.
+    const { volume, time } = this
+    this.reset(this.product)
+    this.volume = volume
+    this.time = time
+    this.cooldown = 3
+  }
+
   start(kind, requested, automatic = false) {
     const amount = Math.min(this.volume[kind], requested)
     if (amount > 0 && !this.event) this.event = { kind, amount, remaining: amount, automatic }
