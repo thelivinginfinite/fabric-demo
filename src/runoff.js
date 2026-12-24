@@ -1,17 +1,22 @@
 import * as THREE from 'three'
 
 // The emitter and the floor exchange volumes in mL. Positions and velocities
-// use metres and seconds. At this grid pitch, 0.1 mL in a cell is 1 mm deep.
+// use metres and seconds. At lab resolution, 0.1 mL in a cell is 1 mm deep.
 const N = 224
-const PITCH = 0.01
-const WIDTH = N * PITCH
 const AREA = N * N
 const G = 9.81
 const TAU = 2 * Math.PI
 const { clamp } = THREE.MathUtils
 const vec = () => new THREE.Vector3()
 
-function makePool(scene) {
+function makePool(scene, battlefield) {
+  // Keep one fixed-cost grid under the entire route from town to the fight.
+  // At squad scale each cell displays a 4 cm patch across 12.5 cm of ground
+  // so the shallow film is visible from above. Count real mL before scaling.
+  const pitch = battlefield ? 0.125 : 0.01
+  const originZ = battlefield ? -9.5 : 0
+  const cellArea = battlefield ? 16 : 1
+  let deposited = 0
   const field = () => new Float32Array(AREA)
   const water = field(),
     solids = field(),
@@ -50,13 +55,16 @@ function makePool(scene) {
   // Red and green encode the two depths, blue the signed ripple height.
   material.onBeforeCompile = (shader) => {
     shader.uniforms.poolField = { value: texture }
+    shader.uniforms.poolOriginZ = { value: originZ }
+    shader.uniforms.poolWidth = { value: N * pitch }
     shader.vertexShader =
-      'uniform sampler2D poolField; varying vec2 vPool;\n' +
+      'uniform sampler2D poolField; uniform float poolOriginZ, poolWidth; varying vec2 vPool;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `
         #include <begin_vertex>
-        vPool = (modelMatrix * vec4(position, 1.)).xz / ${WIDTH} + .5;
+        vec2 ground = (modelMatrix * vec4(position, 1.)).xz;
+        vPool = (ground - vec2(0., poolOriginZ)) / poolWidth + .5;
         vec3 film = texture2D(poolField, vPool).rgb;
         vec2 heights = vec2(.0013, .0018) * film.rg / max(vec2(.01), 1. - film.rg);
         transformed.z += min(.006, heights.x) + min(.018, heights.y)
@@ -126,15 +134,17 @@ function makePool(scene) {
 
   function level(pos) {
     if (pos.y > 0.027) return 0.003
-    const i = clamp(Math.floor(pos.x / PITCH + N / 2), 1, N - 2)
-    const j = clamp(Math.floor(pos.z / PITCH + N / 2), 1, N - 2)
+    const i = clamp(Math.floor(pos.x / pitch + N / 2), 1, N - 2)
+    const j = clamp(Math.floor((pos.z - originZ) / pitch + N / 2), 1, N - 2)
     const k = j * N + i
     return 0.003 + Math.min(0.006, water[k] * 0.01) + Math.min(0.018, solids[k] * 0.01)
   }
 
   function deposit(pos, volume, heavy, impulse) {
-    const x = clamp(pos.x / PITCH + (N - 1) / 2, 2, N - 4)
-    const z = clamp(pos.z / PITCH + (N - 1) / 2, 2, N - 4)
+    deposited += volume
+    volume /= cellArea
+    const x = clamp(pos.x / pitch + (N - 1) / 2, 2, N - 4)
+    const z = clamp((pos.z - originZ) / pitch + (N - 1) / 2, 2, N - 4)
     const i = Math.floor(x),
       j = Math.floor(z)
     const f = heavy ? solids : water
@@ -224,19 +234,20 @@ function makePool(scene) {
     }
     texture.needsUpdate = true
     pool.visible = true
-    pool.position.set(((left + right - N + 1) * PITCH) / 2, 0.002, ((top + bottom - N + 1) * PITCH) / 2)
-    pool.scale.set((right - left + 4) * PITCH, (bottom - top + 4) * PITCH, 1)
+    pool.position.set(((left + right - N + 1) * pitch) / 2, 0.002, originZ + ((top + bottom - N + 1) * pitch) / 2)
+    pool.scale.set((right - left + 4) * pitch, (bottom - top + 4) * pitch, 1)
   }
 
   function reset() {
     left = top = N
-    right = bottom = settle = accumulator = 0
+    right = bottom = settle = accumulator = deposited = 0
     for (const array of [water, solids, flux, wave, previous, pixels]) array.fill(0)
     pool.visible = false
   }
 
   reset()
   return {
+    get deposited() { return deposited },
     level,
     deposit,
     update,
@@ -383,8 +394,8 @@ function makeBatch(scene, heavy) {
   }
 }
 
-export function createRunoff(scene) {
-  const pool = makePool(scene)
+export function createRunoff(scene, { battlefield = false } = {}) {
+  const pool = makePool(scene, battlefield)
   const water = makeBatch(scene, false),
     solids = makeBatch(scene, true)
   const channels = new Map()
@@ -563,6 +574,7 @@ export function createRunoff(scene) {
   }
 
   return {
+    get deposited() { return pool.deposited },
     update,
     reset,
     dispose() {

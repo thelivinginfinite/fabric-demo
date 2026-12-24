@@ -9,17 +9,17 @@ export const SWORD_IMPACT = .4
 const camps = [[0, -12], [9, -17], [-11, -15], [21, -6], [-22, 4], [13, 16], [-13, 21]]
 const town = { x: 0, z: 0, r: TOWN_RADIUS }
 const radius = 0.35
-const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
-const face = (a, b) => Math.atan2(b.x - a.x, b.z - a.z)
+export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
+export const face = (a, b) => Math.atan2(b.x - a.x, b.z - a.z)
 const clamp = v => Math.max(-LIMIT, Math.min(LIMIT, v))
-const strikes = (a, dt, fraction) =>
+export const strikes = (a, dt, fraction) =>
   a.elapsed < fraction * a.duration && a.elapsed + dt >= fraction * a.duration
 
-function actor(point, hp, yaw) {
+export function actor(point, hp, yaw) {
   return { ...point, yaw, hp, maxHp: hp, action: 'idle', elapsed: 0, duration: 0, flash: 0 }
 }
 
-function begin(a, action, duration = 0) {
+export function begin(a, action, duration = 0) {
   if (a.action === action) return
   a.action = action
   a.duration = duration

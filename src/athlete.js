@@ -1,11 +1,12 @@
-import { equip } from './wardrobe.js'
+import { equip, fitWardrobe } from './wardrobe.js'
 import { knightPanel, createGarment, crouchDepth } from './garment.js'
 import * as THREE from 'three'
 import { asset } from './assets.js'
 import { SWORD_IMPACT } from './adventure.js'
 import { makeMaterials, knightMaterial } from './materials.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { hairMeshes, look, colors, tones } from './appearance.js'
+import { clone } from 'three/addons/utils/SkeletonUtils.js'
+import { hairMeshes, look as labLook, colors, tones } from './appearance.js'
 
 const vector = (...args) => new THREE.Vector3(...args)
 const {sin} = Math
@@ -85,8 +86,9 @@ function motionController(group, body, clips) {
   return { animate, add }
 }
 
-function outlets(mesh, uniforms) {
-  const vertices = mesh.geometry.attributes.position
+// Every copy of a garment shares its undeformed geometry and seam samples.
+const seams = new WeakMap()
+function traceSeams(vertices) {
   function find(x, y, z) {
     let dist = Infinity,
       nearest
@@ -100,10 +102,6 @@ function outlets(mesh, uniforms) {
       }
     }
     return nearest
-  }
-  function at(index) {
-    const p = vector().fromBufferAttribute(vertices, index)
-    return mesh.localToWorld(mesh.applyBoneTransform(index, p))
   }
   // Store the very same seam samples in the shader and on the animated
   // mesh. This keeps the moving wet front attached to its dripping edge.
@@ -133,8 +131,19 @@ function outlets(mesh, uniforms) {
     )
     return { kind, seat, path }
   })
-  uniforms.seams.value = texture
   texture.needsUpdate = true
+  return { texture, tracks }
+}
+
+function outlets(mesh, uniforms) {
+  const {clothRest, position} = mesh.geometry.attributes
+  if (!seams.has(clothRest)) seams.set(clothRest, traceSeams(clothRest))
+  const {texture, tracks} = seams.get(clothRest)
+  uniforms.seams.value = texture
+  function at(index) {
+    const p = vector().fromBufferAttribute(position, index)
+    return mesh.localToWorld(mesh.applyBoneTransform(index, p))
+  }
   return function sources(state) {
     const result = []
     for (const { kind, seat, path } of tracks) {
@@ -157,17 +166,17 @@ function outlets(mesh, uniforms) {
   }
 }
 
-export async function createAthlete(scene) {
-  const {scene: group, animations} = await new GLTFLoader().loadAsync(asset('hero.glb'))
-  scene.add(group)
+let template
+async function loadHero() {
+  if (template) return template
+  const model = await new GLTFLoader().loadAsync(asset('hero.glb'))
+  const group = model.scene
+  fitWardrobe(group)
   const body=group.getObjectByName('Superhero_Female')
-  const hair=hairMeshes.map(name=>group.getObjectByName('Hair_'+name))
-  // Quaternius combines the brows and lashes in one mesh.
-  const facialHair = group.getObjectByName("Eyebrows")
-  const hairTint = new THREE.Color()
   // These two hair meshes ship on the taller rig. Align their head-only
   // bindings to the female scalp without changing any body vertices.
-  for(const mesh of hair.slice(3)){
+  for(const name of hairMeshes.slice(3)){
+    const mesh = group.getObjectByName('Hair_'+name)
     const head = mesh.skeleton.bones.findIndex(b=>b.name==='Head')
     const align = new THREE.Matrix4().makeTranslation(0,-.043,-.004)
       .multiply(new THREE.Matrix4().makeTranslation(0,1.73,0))
@@ -176,18 +185,64 @@ export async function createAthlete(scene) {
     mesh.skeleton.boneInverses[head]=body.skeleton.boneInverses[head].clone().multiply(align)
   }
   group.traverse(node=>{if(node.isMesh) {node.castShadow=node.receiveShadow=true;node.frustumCulled=false}})
+  template = model
+  return model
+}
+
+export async function createAthlete(scene) {
+  const model = await loadHero()
+  return rigAthlete(scene, model.scene, model.animations)
+}
+
+export async function loadWarrior(actions) {
+  const model = await loadHero()
+  const clips = model.animations.filter(clip =>
+    ['Idle_Loop','Sprint_Loop','Sword_Attack','Sword_Idle'].includes(clip.name))
+  clips.push(actions.find(clip=>clip.name==='Interact'))
+  return function makeWarrior() {
+    const root = new THREE.Group()
+    const {pose} = rigAthlete(root, model.scene, clips, true)
+    return {root, pose}
+  }
+}
+
+function rigAthlete(root, model, animations, battle = false) {
+  const group = clone(model)
+  root.add(group)
+  const body=group.getObjectByName('Superhero_Female')
+  // Keep shared textures, clips and static geometry. Bind every outfit to
+  // this warrior's body bones, retaining the hair's own inverse bind poses.
+  const materials = new Map()
+  group.traverse(mesh=>{
+    if (!mesh.isSkinnedMesh) return
+    if (mesh.skeleton.boneInverses === body.skeleton.boneInverses) mesh.skeleton = body.skeleton
+    if (!materials.has(mesh.material)) materials.set(mesh.material,mesh.material.clone())
+    mesh.material = materials.get(mesh.material)
+  })
+  const hair=hairMeshes.map(name=>group.getObjectByName('Hair_'+name))
+  // Quaternius combines the brows and lashes in one mesh.
+  const facialHair = group.getObjectByName("Eyebrows")
+  const hairTint = new THREE.Color(), dye = new THREE.Color()
   const uniforms=makeMaterials(body)
   const controller=motionController(group,body,animations)
   const clothing = createGarment(body)
-  const dress = equip(group,body,clothing.garment,animations)
+  const dress = equip(group,body,clothing.garment,animations,uniforms.outfitTint)
   const sources=outlets(clothing.garment,uniforms)
   const trousers=group.getObjectByName('Female_Knight_Female_Legs')
   const deformKnight=knightPanel(trousers)
   const knightUniforms={...uniforms,seams:{value:null}}
   knightMaterial(trousers,knightUniforms)
   const knightSources=outlets(trousers,knightUniforms)
+  const flashMaterials = new Set()
+  if (battle) group.traverse(mesh=>{
+    if (!mesh.isSkinnedMesh) return
+    for (const mat of [mesh.material].flat()) {
+      mat.emissive.set(0xff935c)
+      flashMaterials.add(mat)
+    }
+  })
   const legs = ['l', 'r'].map((side) => {
-    const joints = ['thigh', 'calf', 'foot'].map(k=>group.getObjectByName(k+'_'+side))
+    const joints = ['thigh', 'calf', 'foot', 'ball_leaf'].map(k=>group.getObjectByName(k+'_'+side))
     const [hip, knee, ankle, toe] = Array.from({ length: 4 }, () => vector())
     return {
       toe,
@@ -198,14 +253,20 @@ export async function createAthlete(scene) {
         [ankle, toe, 0.056, 0.048],
       ],
       update() {
-        joints[0].getWorldPosition(hip)
-        joints[1].getWorldPosition(knee)
-        joints[2].getWorldPosition(ankle)
-        group.getObjectByName('ball_leaf_'+side).getWorldPosition(toe)
+        hip.setFromMatrixPosition(joints[0].matrixWorld)
+        knee.setFromMatrixPosition(joints[1].matrixWorld)
+        ankle.setFromMatrixPosition(joints[2].matrixWorld)
+        toe.setFromMatrixPosition(joints[3].matrixWorld)
       },
     }
   })
-  function pose(state, dt, hero) {
+  function pose(state, dt, hero, look = labLook) {
+    if (battle) {
+      root.updateWorldMatrix(true, false)
+      dye.set(look.tint)
+      uniforms.outfitTint.value.set(dye.r,dye.g,dye.b,1)
+      for (const mat of flashMaterials) mat.emissiveIntensity = hero.flash || 0
+    }
     uniforms.skinTint.value.fromArray(tones[look.tone],1)
     hairTint.set(look.color === 'Original' ? 0xffffff : colors[look.color])
     if (look.color !== 'Original') hairTint.multiplyScalar(look.color === 'Blonde' ? 3.1 : 5)
@@ -218,8 +279,10 @@ export async function createAthlete(scene) {
     dress(look.outfit,state.motion,()=>{phase=controller.animate(state,dt,hero)},look.armor,hero)
 
     if (!state.preview) {
-      clothing.update(state,dt,phase)
-      deformKnight(state,dt,phase)
+      // In battle, only the visible garment needs deformation. Clear both
+      // on a change so no previous outfit's load can carry to the next one.
+      if (!battle || !state.solid || !trousers.visible) clothing.update(state,dt,phase)
+      if (!battle || !state.solid || trousers.visible) deformKnight(state,dt,phase)
     }
     uniforms.clock.value = state.time
     uniforms.wet.value.set(state.stain.bladder, state.stain.bowel)
@@ -228,7 +291,7 @@ export async function createAthlete(scene) {
     uniforms.overlay.value = !hero && state.overlay
     uniforms.fit.value = state.spec.fit
     uniforms.core.value.set(state.core.bladder, state.core.bowel).divideScalar(state.spec.capacity)
-    if (hero) return
+    if (hero && !battle) return
     legs.forEach((leg) => leg.update())
     return { sources: trousers.visible ? knightSources(state) : sources(state), legs }
   }

@@ -136,6 +136,40 @@ try {
   await page.waitForSelector('#roll.cooling')
   await click('#gamePause')
   await click('#labExit')
+
+  await click('#battle')
+  await page.waitForSelector('#battleHud')
+  assert.equal(await page.locator('#battleRoster button').count(), 4)
+  assert.equal(await page.locator('.enemy-tag').count(), 4)
+  await click('[data-pace="4"]')
+  await page.waitForFunction(() => Number(document.querySelector('#changeCount').textContent) > 0 &&
+    parseInt(document.querySelector('#puddleVolume').textContent) > 0)
+  await page.keyboard.press('Escape')
+  const changes = Number(await page.locator('#changeCount').textContent())
+  const perWarrior = await page.locator('#battleRoster em').allTextContents()
+  assert.equal(changes, perWarrior.reduce((sum, value) => sum + Number(value), 0))
+  assert.ok(parseInt(await page.locator('#puddleVolume').textContent()) > 0)
+  const clock = await page.locator('#battleClock').textContent()
+  await click('#battleRoster button:first-child')
+  assert.equal(await page.locator('#battleRoster button:first-child').getAttribute('aria-pressed'), 'true')
+  await click('#battleTown')
+  await click('#battleAuto')
+  await click('#battleLab')
+  assert.equal(await page.locator('[data-product=pad]').getAttribute('aria-pressed'), 'true')
+  await click('#battle')
+  assert.equal(await page.locator('#battleClock').textContent(), clock)
+  await click('#battlePause')
+  await page.waitForSelector('#battleResult', { timeout: 60000 })
+  const total = await page.locator('#changeCount').textContent()
+  assert.equal(await page.locator('#battleResult span').textContent(), total + ' changes requested')
+  await click('#nextBattle')
+  await click('#battleHistory')
+  assert.equal(await page.locator('#battleLog tbody tr').count(), 2)
+  assert.equal(await page.locator('#battleLog tbody tr:last-child td:last-child').textContent(), total)
+  assert.equal(await page.locator('#changeCount').textContent(), '0')
+  assert.equal(await page.locator('#puddleVolume').textContent(), '0 mL')
+  await page.keyboard.press('Escape')
+  await click('#battleLab')
   await click('#reset')
   for (const [width, height] of [
     [1280, 720],
@@ -165,7 +199,7 @@ try {
   }
   assert.deepEqual(errors, [])
   console.log(
-    'Browser checks passed for lab controls, layout, RPG movement, combat, pause, cleanup and return.',
+    'Browser checks passed for the lab, layout, RPG and squad battles, including runoff and change history.',
   )
 } finally {
   await browser?.close()

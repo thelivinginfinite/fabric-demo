@@ -37,7 +37,11 @@ export async function loadGoblin() {
       dead: mixer.clipAction(clips.Death),
     }
     let current
-    function update(action, dt, elapsed, duration, flash) {
+    function update({x, z, yaw, action, elapsed, duration, flash}, dt) {
+      root.visible = action !== 'dead' || elapsed < duration
+      if (!root.visible) return
+      root.position.set(x, 0, z)
+      root.rotation.y = yaw
       const next = actions[action]
       const timed = action === 'attack' || action === 'dead'
       if (next !== current) {

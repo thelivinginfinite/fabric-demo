@@ -216,7 +216,7 @@ function banner(scene, x, z) {
   return pole
 }
 
-export function landscape(scene, models) {
+export function landscape(scene, models, battlefield = false) {
   let seed = 183
   function random() {
     seed = Math.imul(1664525,seed) + 1013904223 >>> 0
@@ -224,6 +224,8 @@ export function landscape(scene, models) {
   }
   const sun = light(scene), dome = sky(scene, random)
   const terrain = ground(scene, random)
+  // Reserve the north meadow for the two squads and leave the road to town open.
+  const clearing = (x,z) => battlefield && z < -7 && z > -20 && Math.abs(x) < 6
   const obstacles = [{ ...FOUNTAIN, r: 1.2 }]
   const streams = fountain(scene)
   const cover = []
@@ -283,7 +285,7 @@ export function landscape(scene, models) {
       if (i % 4 < 2) x = d
       else z = d
     }
-    if(!edge && (road(x,z) < 2 || Math.hypot(x,z)<10 ||
+    if(!edge && (clearing(x,z) || road(x,z) < 2 || Math.hypot(x,z)<10 ||
       obstacles.some(o=>Math.hypot(o.x-x,o.z-z) < o.r+2.1))) continue
     const s = .66 + random() * .74
     const name = random()<.6 ? 'pine':'tree'
@@ -292,7 +294,7 @@ export function landscape(scene, models) {
   }
   for(let i=0;i<940;i++){
     const x = random()*66-33, z = random()*66-33
-    if (road(x,z) < .12 || Math.hypot(x,z) < 5.6) continue
+    if (clearing(x,z) || road(x,z) < .12 || Math.hypot(x,z) < 5.6) continue
     const s = .38 + random() * .7
     if(i%9===0) place('rock',x,z,s,random()*6,.52*s)
     else if (i%6===0) place('bush',x,z,s,random()*6)
@@ -325,14 +327,19 @@ export function landscape(scene, models) {
       sun(hero)
       streams(time)
       dome.position.copy(camera.position)
+      if (battlefield) {
+        scene.fog.near = camera.position.distanceTo(hero) + 2
+        scene.fog.far = scene.fog.near + 35
+      }
       for(const {mesh,range} of patches)
         mesh.visible = mesh.boundingSphere.center.distanceToSquared(camera.position) < range*range
       // Cut away foreground roofs and foliage when the camera passes behind them.
       const dx = camera.position.x - hero.x, dz = camera.position.z - hero.z
       for (const {obj,x,z,r} of cover) {
         const t = ((x-hero.x)*dx+(z-hero.z)*dz)/(dx*dx+dz*dz)
+        const clearance = battlefield ? r + 2 : r
         obj.visible = Math.hypot(x-camera.position.x,z-camera.position.z)<50 &&
-          (t<0 || Math.hypot(hero.x+Math.min(1,t)*dx-x,hero.z+Math.min(1,t)*dz-z)>r)
+          (t<0 || Math.hypot(hero.x+Math.min(1,t)*dx-x,hero.z+Math.min(1,t)*dz-z)>clearance)
       }
     },
   }

@@ -160,10 +160,10 @@ export async function createStudio(canvas) {
   await renderer.compileAsync(scene, camera)
   return {
     renderer, player, pose, addClip, environment: scene.environment,
-    field(world) {
+    field(world, withPlayer = true) {
       controls.enabled = !world
       if (world) {
-        world.add(player)
+        if (withPlayer) world.add(player)
       } else {
         scene.add(player)
         player.position.set(0, 0, 0)

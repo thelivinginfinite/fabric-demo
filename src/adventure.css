@@ -23,7 +23,7 @@
 }
 
 body.playing { overflow:hidden; overscroll-behavior:none }
-.playing :is(header,.side,#stage > :not(#scene,#hud)) { display:none }
+.playing :is(header,.side,#stage > :not(#scene,#hud,#battleHud)) { display:none }
 .playing main, .playing #stage {
   width:100%; height:100dvh; min-height:0;
   padding:0; margin:0; display:block;

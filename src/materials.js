@@ -29,7 +29,9 @@ const top = `
   float strap=mix(.105,.126,front) + .075*(1.-smoothstep(1.30,1.412,y));
   float edge=min(min(neck-y,y-1.168),strap-x);
   float jersey = smoothstep(-.001,.001,edge);
-  vec3 dye=mix(vec3(.004,.033,.051),vec3(.005,.093,.119),smoothstep(1.193,1.201,y));
+  float bodyPanel=smoothstep(1.193,1.201,y);
+  vec3 dye=mix(vec3(.004,.033,.051),vec3(.005,.093,.119),bodyPanel);
+  dye=mix(dye,outfitTint.rgb*mix(.36,.91,bodyPanel),outfitTint.a);
   dye *= 1. - .31 * hem(edge-.004,.002) - .22*hem(y-1.202,.001);
   dye *= 1. - .24 * hem(x-.142+.35*(y-1.19),.0015);
   dye += .031 * hem(edge-.007,.0008);
@@ -170,11 +172,13 @@ const pantsColor = `
   float stretch=sin(y*155.+sin(x*37.)+sin(z*22.))*.013;
   shade *= 1.+stretch*(1.-smoothstep(.02,.082,abs(y-.512)));
   diffuseColor.rgb=vec3(.734,.77,.816)*shade*(.968+.056*thread);
+  diffuseColor.rgb*=mix(vec3(1.),vec3(.03,.045,.08)+.23*outfitTint.rgb,outfitTint.a);
   ${staining}
 `
 export function makeMaterials(body) {
   const uniforms = {
     skinTint: {value:new THREE.Vector3(1,1,1)},
+    outfitTint: {value:new THREE.Vector4(1,1,1,0)},
 
     wet: { value: new THREE.Vector2() },
     clock: { value: 0 },
@@ -192,7 +196,7 @@ export function makeMaterials(body) {
       '#include <begin_vertex>',
       '#include <begin_vertex>\ncloth=clothRest+vec3(0.,0.,.114);'
     )
-    shader.fragmentShader = fabric + pants + 'uniform vec3 skinTint;\n' +
+    shader.fragmentShader = fabric + pants + 'uniform vec3 skinTint; uniform vec4 outfitTint;\n' +
       shader.fragmentShader.replace('#include <color_fragment>', `
         float surfaceRoughness = -1.;
         if(cloth.y < 1.068){

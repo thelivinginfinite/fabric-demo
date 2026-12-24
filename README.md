@@ -1,6 +1,6 @@
 # FluxLab
 
-A Three.js product-testing sandbox and action RPG featuring the same adult character. Compare protection during different exercises in the lab or take the character into the field.
+A Three.js product-testing sandbox, action RPG and squad battle simulator. Compare protection during different exercises in the lab, take the adult character into the field or watch two squads fight.
 
 ## Run
 
@@ -13,10 +13,21 @@ npm run dev
 
 Open the local Vite URL in a WebGL 2 browser. The app uses local assets and makes no runtime requests to third-party services.
 
-- `npm test` checks the simulation, movement, combat, leveling, respawning and cleanup.
+- `npm test` checks the simulation, movement, combat, leveling, respawning, cleanup, battle outcomes, change requests and puddles.
 - `npm run test:browser` makes a production build, then runs headless interaction and layout checks with installed Chrome. Set `BROWSER_CHANNEL=msedge` for Microsoft Edge.
 - `npm run build` writes the static site to `dist/`. Serve via HTTP or run `npm run preview`.
 - `npm run portable` writes a standalone `dist/FluxLab.html` that can be opened directly, including offline. Run this after the web build since Vite clears the output directory.
+
+## Watch a battle
+
+Select **Battle** (the flag) to start an automatic four-on-four fight outside Willowbrook. The warriors have 40 seconds to defeat every goblin. Each goblin has 180 HP and deals 18–26 damage per hit. Each warrior has 100 HP and deals 10–14. The scoreboard counts warriors currently on the field and surviving goblins.
+
+Every battle randomizes the four women's hairstyles, hair colors, skin tones, outfit colors and starting outfits. A warrior at 25 HP or less requests a change and flees through the town gate. Goblins switch targets or return to their posts. At the fountain she spends two seconds changing into a different outfit and a fresh product, heals fully and rejoins the fight. Her name, colors and hairstyle stay the same.
+
+- **Changes requested** counts each retreat once, including requests still in progress at the end. The shirt next to each name shows that warrior's count. **Battle history** (the clock arrow) pauses play and lists results and request totals for the current page session. You can also end a fight early there.
+- **Puddles** shows the amount of runoff that has reached the ground. Each warrior runs an independent simulation with underwear and randomized severity. The puddles stay in place when warriors leave or change. A new battle clears them and resets the counters.
+- Select a name to follow that warrior, the castle to view town or the crosshair to follow the action. Drag to orbit and scroll or pinch to zoom. Use the playback buttons for 1×, 2× or 4× speed and Escape to pause or resume.
+- **Lab** leaves the battle and preserves it until you return or reload the page. Battles leave lab settings and RPG progress unchanged.
 
 ## Play Action RPG
 
@@ -52,14 +63,14 @@ The number keys 1–6 select stand, walk, run, jump, crouch and swing. The steel
 - `src/simulation.js` tracks mL in two reservoirs, a shared absorbent core, fabric and runoff. Uptake depends on remaining capacity, flow limit, seal and movement. The solver uses substeps no longer than 1/120 second. Test parameters are in the exported product and organ tables.
 - `src/athlete.js` plays Quaternius idle, walk, sprint and jump clips on the native female skeleton. Crouch alternates between standing and the library’s Crouch Idle clip. Other clips use world-space rotation changes relative to the reference skeleton, baked with `scripts/retarget.py` (NumPy). Only pelvis translation and joint rotations are animated to preserve bone lengths. The garment shader uses bind-space coordinates.
 - `src/materials.js` renders separate wetting fronts, stains, surface films and streaks in garment coordinates. The optional overlay shows approximate product coverage. It is a visualization over the pants.
-- `src/runoff.js` emits liquid parcels with momentum, gravity and approximate tapered leg and shoe collisions. They form continuous jets, separate droplets and splashes. A 2.24 m square depth grid tracks spreading and ripples. Runoff includes liquid still in the air.
+- `src/runoff.js` emits liquid parcels with momentum, gravity and approximate tapered leg and shoe collisions. They form continuous jets, separate droplets and splashes. A 2.24 m square depth grid tracks spreading and ripples in the lab, where runoff includes liquid still in the air. Battle mode uses a shared 28 m square grid and exaggerates puddle width about threefold for visibility at squad scale. The volume counter uses the actual deposited amounts.
 - `src/anatomy.js` renders the bladder and bowel on separate 3D canvases. The illustrations respond to changes in remaining volume.
 
 This is an illustrative real-time model. Product capacities, tissue geometry, solid fraction, flow rates, material responses and exercise loads are assumptions for visual comparison. Accumulated solids displace a separate skinned garment surface. A damped spring models the delayed effects of gravity, stride, landing and product support. Sag, sway and compression are illustrative. The model does not simulate solid escape, evaporation or full fluid and textile mechanics. It does not predict individual continence or verify commercial product performance.
 
 ## Assets
 
-The RPG uses these additional CC0 assets by Quaternius, bundled locally in `src/assets/adventure`.
+The RPG and battle mode use these additional CC0 assets by Quaternius, bundled locally in `src/assets/adventure`.
 
 - [Ultimate Animated Character Pack](https://quaternius.com/packs/ultimatedanimatedcharacter) [Goblin Male](https://github.com/ariesyous/projectbluebean/blob/4769997aaea204c66735813e2bf61dc3c94e7631/assets/Ultimate%20Animated%20Character%20Pack%20-%20Nov%202019/glTF/Goblin_Male.gltf) with Idle, Run, SwordSlash and Death. The adapted model has new colors, a red bandana and a spiked club.
 - [Medieval Village Pack](https://opengameart.org/content/lowpoly-medieval-village-pack) and [Ultimate Nature Pack](https://opengameart.org/content/low-poly-nature-pack-1) models converted from OBJ, resized and recolored. The cottage combines two houses. The fountain, paths and banners are built in Three.js.

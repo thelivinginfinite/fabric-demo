@@ -1,6 +1,7 @@
 import './style.css'
 import './appearance.css'
 import './adventure.css'
+import './battle.css'
 import {styles,colors,tones,look,defaults,armorPieces} from './appearance.js'
 import { asset } from './assets.js'
 import {
@@ -31,6 +32,7 @@ import {
   Square,
   UserRound,
   Swords,
+  Flag,
 } from 'lucide'
 import { createStudio } from './studio.js'
 import { createOrgan } from './anatomy.js'
@@ -52,6 +54,7 @@ const icon = (shape) =>
   createElement(shape, { width: 20, height: 20, 'stroke-width': 1.9, 'aria-hidden': 'true' })
 const upper = (text) => text[0].toUpperCase() + text.slice(1)
 const symbols = {
+  flag: Flag,
   swords: Swords,
   user: UserRound,
   'circle-help': CircleHelp,
@@ -385,19 +388,25 @@ document.addEventListener('keydown', (e) => {
   }
   if (activities[e.key - 1]) motion(activities[e.key - 1])
 })
-let game, labMotion, inGame = false
-const adventure = $('#adventure')
-adventure.onclick = async () => {
+let game, labMotion, inGame = false, launcher
+const modes = {
+  adventure: async () => (await import('./game.js')).createGame(studio, sim, leaveGame),
+  battle: async () => (await import('./battleView.js')).createBattleView(studio, leaveGame),
+}
+const games = {}
+const launchers = all('#adventure, #battle')
+for (const button of launchers) button.onclick = async () => {
   if (inGame || saved) return
   hideMenu()
-  adventure.disabled = true
-  adventure.querySelector('span').textContent = 'Loading…'
+  for (const el of launchers) el.disabled = true
+  const label = button.querySelector('span')
+  const title = label.textContent
+  label.textContent = 'Loading…'
   try {
-    if (!game) {
-      const { createGame } = await import('./game.js')
-      game = await createGame(studio, sim, leaveGame)
-    }
+    games[button.id] ??= await modes[button.id]()
     if (saved || dialog.open) return
+    game = games[button.id]
+    launcher = button
     labMotion = sim.motion
     inGame = true
     document.body.classList.add('playing')
@@ -406,12 +415,12 @@ adventure.onclick = async () => {
   } catch (error) {
     console.error(error)
     if (inGame) leaveGame()
-    $('#loading').textContent = 'Could not load the adventure. Try again.'
+    $('#loading').textContent = 'Could not load ' + title + '. Try again.'
     $('#loading').hidden = false
     setTimeout(() => { $('#loading').hidden = true }, 3500)
   } finally {
-    adventure.disabled = false
-    adventure.querySelector('span').textContent = 'Action RPG'
+    for (const el of launchers) el.disabled = false
+    label.textContent = title
   }
 }
 function leaveGame() {
@@ -421,7 +430,7 @@ function leaveGame() {
   game.leave()
   buttons()
   measurements()
-  adventure.focus()
+  launcher.focus()
 }
 function start() {
   let last = performance.now(),
@@ -454,7 +463,7 @@ measurements()
 async function init() {
   try {
     studio = await createStudio($('#scene'))
-    adventure.disabled = false
+    for (const el of launchers) el.disabled = false
     $('#appearance').disabled=false
     for (const kind of Object.keys(organs)) views[kind] = createOrgan($('#' + kind + '-model'), kind)
     studio.frame(sim, 0)

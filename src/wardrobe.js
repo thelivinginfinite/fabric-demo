@@ -1,23 +1,36 @@
 import * as THREE from 'three'
 
+// Fit the rigid outfit pieces once, before sharing their geometry between rigs.
+export function fitWardrobe(group) {
+  group.traverse(mesh=>{
+    if(!mesh.isMesh || !/^Female_(Ranger|Peasant)_/.test(mesh.name)) return
+    const p = mesh.geometry.attributes.position
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i), y=p.getY(i), z=p.getZ(i)
+      if(mesh.name.includes('_Body')) p.setXYZ(i,x*1.14,y,z*1.12)
+      else if(mesh.name.endsWith('_Feet')) p.setXYZ(i,x*1.06,y,z*1.07)
+      else p.setXYZ(i,x,1.418+(y-1.41)*1.17,(z+.05)*1.18-.052)
+    }
+  })
+}
 
-
-function whiteCloth(source, ranger){
+function dyedCloth(source, ranger, tint){
   const mat=source.clone()
   mat.customProgramCacheKey=()=>ranger?'ranger':'peasant'
   mat.onBeforeCompile=s=>{
-    s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`
+    s.uniforms.outfitTint=tint
+    s.fragmentShader='uniform vec4 outfitTint;\n'+s.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec3 c=diffuseColor.rgb;
       float textile=${ranger?'smoothstep(.0,.012,c.g-c.r*.9)':'smoothstep(.07,.20,c.g)*smoothstep(.52,.74,c.g/max(.001,c.r))'};
       vec3 white=vec3(.80,.825,.85)*(.47+.55*smoothstep(.0,${ranger?'.14':'.46'},c.g));
-      diffuseColor.rgb=mix(c,white,textile);
+      diffuseColor.rgb=mix(c,white*outfitTint.rgb,textile);
     `)
   }
   return mat
 }
 
-export function equip(group,body,leggings,animations) {
+export function equip(group,body,leggings,animations,tint) {
   const brows = group.getObjectByName('Eyebrows')
   const eyes = group.getObjectByName('Eyes')
   eyes.material.onBeforeCompile = s => {
@@ -63,23 +76,23 @@ export function equip(group,body,leggings,animations) {
     .filter(track=>/^(index|middle|ring|pinky|thumb).*_r\.quaternion$/.test(track.name))
     .map(track=>[group.getObjectByName(track.name.split('.')[0]),new THREE.Quaternion().fromArray(track.values),new THREE.Quaternion()])
   const pieces = []
+  // Enamel the steel plates while leaving leather straps and trim intact.
+  const plate = group.getObjectByName('Female_Knight_Body_Armor').material
+  plate.onBeforeCompile=s=>{
+    s.uniforms.outfitTint=tint
+    s.fragmentShader='uniform vec4 outfitTint;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec3 c=diffuseColor.rgb;
+      float steel=smoothstep(.63,.94,c.g/max(.001,c.r));
+      vec3 enamel=c*.14+outfitTint.rgb*min(1.,c.g*3.6);
+      diffuseColor.rgb=mix(c,enamel,steel*outfitTint.a);
+    `)
+  }
   group.traverse(mesh=>{
     if(!mesh.isMesh || !mesh.name.startsWith('Female_')) return
-    if(mesh.name.startsWith('Female_Knight_')){
-      pieces.push(mesh)
-      return
-    }
-    const fabric = /_(Body|Arms)$/.test(mesh.name)
-    const normal = fabric ? whiteCloth(mesh.material,mesh.name.includes('Ranger')) : mesh.material
-    mesh.material=normal
+    const fabric = !mesh.name.startsWith('Female_Knight_') && /_(Body|Arms)$/.test(mesh.name)
+    if(fabric) mesh.material=dyedCloth(mesh.material,mesh.name.includes('Ranger'),tint)
     pieces.push(mesh)
-    const p = mesh.geometry.attributes.position
-    for(let i=0;i<p.count;i++){
-      const x=p.getX(i), y=p.getY(i), z=p.getZ(i)
-      if(mesh.name.includes('_Body')) p.setXYZ(i,x*1.14,y,z*1.12)
-      else if(mesh.name.endsWith('_Feet')) p.setXYZ(i,x*1.06,y,z*1.07)
-      else p.setXYZ(i,x,1.418+(y-1.41)*1.17,(z+.05)*1.18-.052)
-    }
   })
   const cache = new Map()
   function cover(mesh, keep){
