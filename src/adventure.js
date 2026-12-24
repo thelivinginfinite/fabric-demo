@@ -46,7 +46,7 @@ function move(a, dx, dz, obstacles, actors) {
   a.z = clamp(z)
 }
 
-function findSpawn(x, z, obstacles) {
+export function findSpawn(x, z, obstacles) {
   // Search a spiral if a tree or building occupies the preferred clearing.
   for (let i = 0; i < 4096; i++) {
     const d = Math.sqrt(i) / 2
@@ -76,6 +76,7 @@ export class Adventure {
       const spawn = findSpawn(x, z, this.goblinObstacles)
       return { ...actor(spawn, 55, face(spawn, town)), spawn }
     })
+    this.party = [this.hero]
     this.actors = [this.hero, ...this.goblins]
     this.level = 1
     this.xp = 0
@@ -98,8 +99,9 @@ export class Adventure {
     target.flash = 1
     events.push({ type: 'damage', target, amount })
     if (target.hp) return
-    begin(target, 'dead', target === hero ? 2 : 1)
-    if (target === hero) return
+    const friendly = this.party.includes(target)
+    begin(target, 'dead', friendly ? 2 : 1)
+    if (friendly) return
     this.kills++
     this.xp += 25
     events.push({ type: 'kill', target, amount: 25 })
@@ -113,13 +115,12 @@ export class Adventure {
     }
   }
 
-  control(dt, input, first, events) {
-    const h = this.hero
+  control(h, dt, input, first, events) {
     const { x = 0, z = 0 } = input
     const length = Math.hypot(x, z)
     // Choose the next action immediately after a swing to keep held attacks continuous.
     if (h.action === 'attack' && h.elapsed >= h.duration) begin(h, 'idle')
-    if (first && input.wash && this.canWash) {
+    if (first && input.wash && h.hp && h.action !== 'wash' && distance(h, FOUNTAIN) <= 3.65) {
       begin(h, 'wash', 1.5)
       h.yaw = face(h, FOUNTAIN)
     } else if (first && input.dodge && h.dodgeCooldown <= 1e-9 && h.hp && h.action !== 'wash') {
@@ -131,7 +132,7 @@ export class Adventure {
       if (input.attack) {
         begin(h, 'attack', 0.69)
         let nearest = 3
-        for (const g of this.goblins) {
+        for (const g of input.target ? [input.target] : this.goblins) {
           const d = distance(h, g)
           if (g.hp && d < nearest) {
             nearest = d
@@ -149,18 +150,20 @@ export class Adventure {
       move(h, Math.sin(h.yaw) * travel, Math.cos(h.yaw) * travel, this.obstacles, actors)
     } else if (length && (!h.duration || h.action === 'attack')) {
       const travel = dt * (h.action === 'attack' ? 1.5 : input.walk ? 1.8 : 4.5) / Math.max(1, length)
-      move(h, x * travel, z * travel, this.obstacles, this.actors)
+      // Allies can pass through one another in the narrow town gate.
+      move(h, x * travel, z * travel, this.obstacles, this.goblins)
     }
 
-    if (h.action === 'attack' && strikes(h, dt, SWORD_IMPACT) && !this.inTown) {
+    if (h.action === 'attack' && strikes(h, dt, SWORD_IMPACT) && distance(h, town) > TOWN_RADIUS) {
       for (const g of this.goblins) {
-        if (g.hp && inReach(h, g, 2.25, this.obstacles)) this.damage(g, 22 + (this.level - 1) * 4, events)
+        const power = h === this.hero ? 22 + (this.level - 1) * 4 : 12
+        if (g.hp && inReach(h, g, 2.25, this.obstacles)) this.damage(g, power, events)
       }
     }
     h.elapsed += dt
     if (h.action === 'attack' || !h.duration || h.elapsed + 1e-9 < h.duration) return
     if (h.action === 'dead') {
-      Object.assign(h, SPAWN, { yaw: Math.PI, hp: h.maxHp })
+      Object.assign(h, SPAWN, { x: h.slot || 0, yaw: Math.PI, hp: h.maxHp })
       events.push({ type: 'respawn', target: h })
     } else if (h.action === 'wash') {
       const amount = h.maxHp - h.hp
@@ -171,11 +174,19 @@ export class Adventure {
   }
 
   think(g, dt, events) {
-    const h = this.hero
-    const danger = h.hp > 0 && !this.inTown
+    let h = this.hero
+    let nearest = Infinity
+    for (const unit of this.party) {
+      const d = distance(g, unit)
+      if (unit.hp && distance(unit, town) > TOWN_RADIUS && d < nearest) {
+        h = unit
+        nearest = d
+      }
+    }
+    const danger = nearest < Infinity
     if (g.action === 'dead') {
       g.elapsed += dt
-      if (g.elapsed >= 20 && distance(h, g.spawn) > 4) {
+      if (g.elapsed >= 20 && this.party.every(unit => distance(unit, g.spawn) > 4)) {
         Object.assign(g, actor(g.spawn, g.maxHp, face(g.spawn, town)))
       }
       return
@@ -213,7 +224,7 @@ export class Adventure {
       const delta = dt / steps
       this.time += delta
       for (const a of this.actors) a.flash = Math.max(0, a.flash - delta * 5)
-      this.control(delta, input, i === 0, events)
+      this.party.forEach((unit, j) => this.control(unit, delta, input.orders?.[j] ?? input, i === 0, events))
       for (const g of this.goblins) this.think(g, delta, events)
     }
     return events

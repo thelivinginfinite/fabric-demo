@@ -49,6 +49,7 @@ export function effects(scene, count = 1) {
     }
   }
   function update(heroes, events, dt) {
+    for (const blade of blades) blade.visible = false
     for (const [i,hero] of heroes.entries()) {
       const blade = blades[i]
       const phase = hero.action==='attack' ? hero.elapsed / hero.duration - SWORD_IMPACT : -1

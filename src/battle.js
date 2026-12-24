@@ -32,6 +32,7 @@ function roster(random) {
   const squad = shuffled(names, random)
   return shuffled(outfits, random).map((outfit, i) => {
     const sim = new Simulation()
+    sim.semiSolid = i % 2 === 1
     sim.severity = .7 + .2 * random()
     const angle = -.15 + i * .45
     return {

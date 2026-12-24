@@ -1,4 +1,5 @@
-import { Vector3, MathUtils } from 'three'
+import { Vector3, MathUtils, Plane, Raycaster } from 'three'
+import { dialogue } from './dialogue.js'
 import { createElement, FlaskConical, Pause, Heart, Shirt, Skull, Sword, Wind, Droplets, Mouse, ShieldCheck, Play, Castle, Trees } from 'lucide'
 import { FOUNTAIN, TOWN_RADIUS, DODGE_COOLDOWN, GOBLIN_IMPACT } from './adventure.js'
 
@@ -12,6 +13,7 @@ const markup = `
     </div>
     <div class="condition">${symbol(Shirt)}<span id="cleanliness"></span>
       <span class="tally">${symbol(Skull)}<b id="kills"></b></span>
+      <span class="tally" title="Ground puddles">${symbol(Droplets)}<b id="fieldPool"></b></span>
     </div>
   </div>
   <div class="locality">
@@ -22,12 +24,19 @@ const markup = `
     <div class="field-menu">
       <button id="gamePause" title="Pause and controls (Esc)" aria-label="Pause game">${symbol(Pause)}</button>
       <button id="returnLab" title="Return to lab" aria-label="Return to lab">${symbol(FlaskConical)} Lab</button>
+      <button id="rts" title="Switch control mode (T)" aria-pressed="false">RTS</button>
     </div>
     <div class="atlas"><canvas width="320" height="320" aria-label="Map with red goblins and a blue fountain"></canvas></div>
   </div>
   <div class="guidance">
     <span><kbd>WASD</kbd> Move</span><span><kbd>Shift</kbd> Walk</span>
     <span>${symbol(Mouse)} Drag to orbit</span>
+  </div>
+  <div id="orders" hidden>
+    <div id="orderHint">Select units · Tap ground to move or a goblin to attack</div>
+    <div><button data-unit="-1">Squad</button><button data-unit="0">Hero</button>
+      <button data-unit="1">Mira</button><button data-unit="2">Iris</button></div>
+    <div><button id="hold">Hold</button><button id="retreat">${symbol(Castle)} Retreat &amp; heal</button></div>
   </div>
   <div class="joystick" aria-label="Drag to move"><div></div></div>
   <div class="skills">
@@ -44,6 +53,7 @@ const markup = `
       <h2>Adventure paused</h2>
       <p>Follow the banners north to hunt goblins. Red dots mark them on the map. Return to the blue fountain in Willowbrook to clean up and heal.</p>
       <p>Move with WASD, arrow keys or the stick. Drag to look around. Hold F or Attack to swing, press Space to dodge and use E at the fountain.</p>
+      <p>Press T or select RTS to command your squad. Select a unit, then tap the ground to move or a goblin to attack. Retreat sends the selected units to the fountain. Press T again to resume direct control.</p>
       <button id="resumeGame">${symbol(Play)} Resume</button>
       <button id="labExit">${symbol(FlaskConical)} Return to lab</button>
     </div>
@@ -100,6 +110,7 @@ function minimap(canvas, terrain, game) {
     ctx.drawImage(chart, -384-8*hero.x,-384-8*hero.z,768,768)
     for (const g of goblins) if (g.hp) marker(g,'#ff6046',false)
     marker(FOUNTAIN,'#14bfff',true)
+    for (const unit of game.party) if (unit.slot && unit.hp) marker(unit,unit.slot<0?'#36c8df':'#eeb33c',true)
     ctx.font = 'bold 28px Georgia'
     ctx.textAlign = 'center'
     ctx.fillStyle = '#fff3bf'
@@ -120,7 +131,7 @@ function minimap(canvas, terrain, game) {
   }
 }
 
-export function createHud(game, canvas, terrain, exit) {
+export function createHud(game, canvas, terrain, exit, tactics, camera) {
   const hud = document.createElement('div')
   hud.id = 'hud'
   hud.hidden = true
@@ -128,7 +139,59 @@ export function createHud(game, canvas, terrain, exit) {
   canvas.parentElement.append(hud)
   const $ = selector => hud.querySelector(selector)
   const { hero, goblins } = game
-  const view = {yaw:0, pitch:.24, distance:6.5}
+  const view = {yaw:0, pitch:.24, distance:6.5, overhead:18}
+  const speech = dialogue(hud)
+  const units = [...hud.querySelectorAll('[data-unit]')]
+  const tags = tactics.units.map((unit,i) => {
+    const tag = document.createElement('div')
+    tag.className = 'unit-tag'
+    tag.innerHTML = units[i+1].textContent + '<i></i>'
+    tag.hidden = true
+    hud.append(tag)
+    return tag
+  })
+  const marker = document.createElement('div')
+  marker.className = 'order-marker'
+  marker.hidden = true
+  hud.append(marker)
+  function select(i) {
+    tactics.selected = i
+    for (const el of units) el.setAttribute('aria-pressed', +el.dataset.unit === i)
+  }
+  for (const el of units) el.onclick = () => select(+el.dataset.unit)
+  $('#hold').onclick = () => tactics.command('hold')
+  $('#retreat').onclick = () => {
+    tactics.command('retreat')
+    speech.speak(tactics.units[tactics.selected] || hero, game.time, true)
+  }
+  $('#rts').onclick = () => {
+    clear()
+    tactics.toggle()
+    select(-1)
+    hud.classList.toggle('commanding', tactics.active)
+    $('#orders').hidden = !tactics.active
+    $('#rts').setAttribute('aria-pressed', tactics.active)
+    $('#rts').textContent = tactics.active ? 'RPG' : 'RTS'
+    canvas.focus({preventScroll:true})
+  }
+  const ground = new Plane(new Vector3(0,1,0),0)
+  const ray = new Raycaster()
+  function issue(e) {
+    const rect = canvas.getBoundingClientRect()
+    const x = (e.clientX-rect.left)/rect.width*2-1
+    const y = 1-(e.clientY-rect.top)/rect.height*2
+    const p = new Vector3()
+    for (const g of goblins) {
+      if (!g.hp) continue
+      for (const height of [.75,1.85]) {
+        p.set(g.x,height,g.z).project(camera)
+        if (p.z<1 && Math.hypot((x-p.x)*rect.width/2,(y-p.y)*rect.height/2)<28)
+          return tactics.command('attack',g)
+      }
+    }
+    ray.setFromCamera({x,y},camera)
+    if (ray.ray.intersectPlane(ground,p)) tactics.command('move',{x:p.x,z:p.z})
+  }
   const drawMap = minimap($('.atlas canvas'),terrain,game)
   const labels = goblins.map(() => {
     const el = document.createElement('div')
@@ -195,6 +258,7 @@ export function createHud(game, canvas, terrain, exit) {
       return
     }
     if (paused) return
+    if (e.code === 'KeyT' && !e.repeat) $('#rts').click()
     if (e.code==='Space' || e.code.startsWith('Arrow')) e.preventDefault()
     keys.add(e.code)
     if (e.repeat) return
@@ -219,16 +283,21 @@ export function createHud(game, canvas, terrain, exit) {
     view.pitch = MathUtils.clamp(view.pitch + dy*.005,.12,1.25)
   })
   canvas.addEventListener('pointerup', e => {
-    if (drag?.id===e.pointerId && drag.moved<6 && !e.button) swing=true
+    if (drag?.id!==e.pointerId || drag.moved>=6) return
+    if (tactics.active) issue(e)
+    else if (!e.button) swing=true
   })
   canvas.addEventListener('lostpointercapture', e => {if(drag?.id===e.pointerId) drag=null})
+  canvas.addEventListener('contextmenu', e => { if (active && tactics.active) e.preventDefault() })
   canvas.addEventListener('wheel',e=>{
     if (!active || paused) return
     e.preventDefault()
-    view.distance = MathUtils.clamp(view.distance+e.deltaY*.005,3.9,11)
+    if (tactics.active) view.overhead = MathUtils.clamp(view.overhead+e.deltaY*.012,8,28)
+    else view.distance = MathUtils.clamp(view.distance+e.deltaY*.005,3.9,11)
   },{passive:false})
 
   function input() {
+    if (tactics.active) return paused ? {} : tactics.input()
     const down = (a,b) => Number(keys.has(a)||keys.has(b))
     const x = axis.x + down('KeyD','ArrowRight') - down('KeyA','ArrowLeft')
     const z = axis.z + down('KeyS','ArrowDown') - down('KeyW','ArrowUp')
@@ -257,19 +326,42 @@ export function createHud(game, canvas, terrain, exit) {
     const node = $(selector)
     if (node.textContent !== String(value)) node.textContent = value
   }
-  function update(camera, events, sim) {
+  function update(camera, events, sim, deposited) {
+    set('#fieldPool', Math.round(deposited)+' mL')
+    marker.hidden = true
+    tactics.units.forEach((unit,i) => {
+      const tag = tags[i]
+      tag.hidden = true
+      if (!tactics.active || !unit.hp) return
+      pin(tag,camera,unit,2)
+      tag.style.setProperty('--life',unit.hp/unit.maxHp*100+'%')
+      tag.classList.toggle('chosen',tactics.selected===-1 || tactics.selected===i)
+    })
+    if (tactics.active) {
+      const order = (tactics.units[tactics.selected] || hero).order
+      if (order) {
+        pin(marker,camera,order.goal,.06)
+        marker.classList.toggle('hostile', order.kind==='attack')
+      }
+      set('#orderHint', order ? {move:'Moving',attack:'Attacking goblin',retreat:'Returning to the fountain'}[order.kind]
+        : 'Select units · Tap ground to move or a goblin to attack')
+    }
+    for (const e of events) {
+      if (e.type==='damage' && game.party.includes(e.target)) speech.speak(e.target,game.time)
+    }
+    speech.update(camera,game.time)
     for (const {type,amount,target} of events) {
       if (type==='damage') {
         const el = document.createElement('b')
-        el.className = 'hit' + (target===hero?' hurt':'')
+        el.className = 'hit' + (game.party.includes(target)?' hurt':'')
         el.textContent = '−'+amount
         hud.append(el)
         floats.push({el,x:target.x,z:target.z,start:game.time})
       }
       if (type==='kill') show('Goblin defeated   +'+amount+' XP')
       if (type==='level') show('Level '+amount+'   ·   Health and damage increased')
-      if (type==='washed') show('Clean and fully healed')
-      if (type==='respawn') show('Back in Willowbrook')
+      if (type==='washed') show(target===hero ? 'Clean and fully healed' : 'Ally healed')
+      if (type==='respawn') show(target===hero ? 'Back in Willowbrook' : 'Ally returned to town')
     }
     for(let i=floats.length-1;i>=0;i--){
       const f = floats[i], age = game.time-f.start
@@ -302,7 +394,7 @@ export function createHud(game, canvas, terrain, exit) {
     pin($('.waypoint'),camera,FOUNTAIN,2.36+.06*Math.sin(game.time*2))
     goblins.forEach((g,i)=>{
       const el = labels[i]
-      if (!g.hp || Math.hypot(g.x-hero.x,g.z-hero.z)>9) {el.hidden=true;return}
+      if (!g.hp || (!tactics.active && Math.hypot(g.x-hero.x,g.z-hero.z)>9)) {el.hidden=true;return}
       pin(el,camera,g,1.7)
       el.style.setProperty('--life',g.hp/g.maxHp*100+'%')
       el.classList.toggle('warning',g.action==='attack' && g.elapsed<g.duration*GOBLIN_IMPACT)

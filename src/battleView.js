@@ -129,7 +129,7 @@ export async function createBattleView(studio, exit) {
     fx.update(battle.warriors, events, dt)
     const center = viewer.update(battle, hud.view, elapsed)
     world.update(center, camera, battle.warriors[0].sim.time)
-    hud.update(camera, runoff.deposited)
+    hud.update(camera, runoff.deposited, events)
     renderer.render(scene, camera)
   }
 

@@ -398,7 +398,10 @@ section:nth-child(2) {
   height: 42px;
   margin-top: 3px;
 }
+.switch button:last-child { flex:1.5 }
+@media(max-width:500px) { .switch button { font-size:clamp(9px,2.65vw,12px) !important } }
 .switch button {
+  white-space:nowrap;
   color: #5c6c7d;
   flex: 1;
   border-radius: 7px;

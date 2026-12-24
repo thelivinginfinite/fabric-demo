@@ -45,6 +45,7 @@ const top = `
 
 const pants = `
   uniform vec2 wet;
+  uniform float softness;
   uniform float clock;
   uniform vec2 draining;
   uniform bool overlay;
@@ -117,7 +118,7 @@ const pants = `
     #else
       float d=length(vec3((p.x-bias)*1.06,(y-.818)*.93,(z-front*.041)*.89))+fuzz;
     #endif
-    float size = radius-d;
+    float size = radius*mix(1.,.79+.65*softness,heavy)-d;
     float reach = min(.745, (.018+sqrt(amount)*mix(.063,.033,heavy)) * (1.-side*.15));
     float del=clamp((.815-y)/.7,0.,1.);
     float width=.006+.025*f*(1.-del);
@@ -132,7 +133,7 @@ const pants = `
     float fine=.009*f-length(delta.xz+vec2(.015*side,.021*front))+fuzz*.4;
     float trails=max(stream,fine)*(1.-heavy*.09);
     float track=min(min(trails,.84-y),y+reach-.792-tr*.75+fuzz);
-    float mask=max(size,track);
+    float mask=max(size,track-heavy*.06*(1.-softness)*(1.-smoothstep(0.,1.,flow)));
     float edge=smoothstep(-.009,.004,mask)*smoothstep(0.,.52,amount);
     float grain = noise2(uv*47.)*.24 + noise2(uv*18.)*.33;
     float stain=smoothstep(-.002,.044,mask)*smoothstep(0.,6.,amount)*(.51+grain);
@@ -145,12 +146,16 @@ const pants = `
 const staining = `
   vec3 water=exposure(cloth,wet.x,0.,draining.x);
   vec3 matter=exposure(cloth,wet.y,1.,draining.y);
-  float soaked=max(water.x,matter.x);
+  float soaked=max(water.x,matter.x*mix(.18,1.,softness));
   diffuseColor.rgb*=mix(vec3(1.),vec3(.67,.644,.489),water.x);
   diffuseColor.rgb*=mix(vec3(1.),vec3(.9,.786,.445),water.y);
   diffuseColor.rgb*=1.-.14*water.x*(1.-smoothstep(.1,.34,water.y));
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.345,.193,.081)*shade,matter.x*.77);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.119,.052,.021)*shade*(.72+.56*thread),matter.y*.99);
+  // A diffuse wet perimeter and a darker core distinguish the mobile fraction.
+  float spread=softness*matter.x;
+  vec3 wash=mix(vec3(.34,.15,.038),vec3(.061,.021,.007),smoothstep(.05,.73,matter.y));
+  diffuseColor.rgb=mix(diffuseColor.rgb,wash*(.72+.48*thread),.8*spread);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.49,.308,.077),.48*water.z);
   diffuseColor.rgb+=vec3(.29,.244,.136)*pow(water.z+matter.z*.63,4.);
   if(overlay)diffuseColor.rgb=protection(diffuseColor.rgb,cloth,thread);
@@ -181,6 +186,7 @@ export function makeMaterials(body) {
     outfitTint: {value:new THREE.Vector4(1,1,1,0)},
 
     wet: { value: new THREE.Vector2() },
+    softness: { value: 0 },
     clock: { value: 0 },
     draining: { value: new THREE.Vector2() },
 
@@ -236,7 +242,7 @@ export function knightMaterial(mesh, uniforms) {
       ${staining}
       if(!overlay){
         diffuseColor.rgb*=1.-.33*water.x;
-        diffuseColor.rgb=mix(diffuseColor.rgb,dry*vec3(.29,.15,.085),matter.x*.75);
+        diffuseColor.rgb=mix(diffuseColor.rgb,dry*vec3(.29,.15,.085),matter.x*(.75-.55*softness));
       }
     `).replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>

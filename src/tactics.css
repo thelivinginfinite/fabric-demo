@@ -1,0 +1,53 @@
+#hud #rts { height:32px; color:var(--gold); font-weight:750 }
+#hud.commanding :is(.guidance,.joystick,.skills,#wash,.locality,.waypoint) { display:none }
+#orders { z-index:1 }
+.unit-tag { text-shadow:0 1px 3px #101a29,0 1px 4px #101a29 }
+#orders {
+  position:absolute; left:50%; transform:translateX(-50%); bottom:var(--edge);
+  width:min(360px,96vw); padding:10px; background:var(--glass);
+  border:1px solid #f6d395bb; border-radius:14px; box-shadow:var(--depth);
+}
+#orderHint { font-size:12px; text-align:center; color:var(--gold) }
+#orders div+div { display:flex; gap:5px; margin-top:7px }
+#orders button { background:#ffffff15; flex:1; height:34px; font-size:13px }
+#orders button[aria-pressed=true] { background:var(--gold); color:#16283b }
+#orders #retreat { flex:2; color:#99f3e5 }
+.unit-tag,.order-marker,.fear-bubble {
+  position:absolute; transform:translate(-50%,-100%); pointer-events:none;
+  text-align:center; font-size:12px; font-weight:700;
+}
+.unit-tag i {
+  display:block; width:48px; height:6px; background:linear-gradient(90deg,#62f6d5 var(--life),#142736 0);
+  border:1px solid #132439; border-radius:5px;
+}
+.unit-tag.chosen { color:var(--gold) }
+.order-marker {
+  width:39px; height:22px; transform:translate(-50%,-50%); border-radius:50%;
+  border:3px solid #85fff3; box-shadow:0 0 7px #24504b;
+}
+.order-marker.hostile { border-color:#ff583e }
+.fear-bubble {
+  z-index:1;
+  background:#fff8df; border:1px solid #633d25; color:#372119; text-shadow:none;
+  box-shadow:0 3px 9px #18263855; padding:7px 11px; border-radius:11px;
+  margin-top:-32px; width:max-content; max-width:165px;
+}
+.fear-bubble::after {
+  content:''; position:absolute; left:47%; top:99%; border:7px solid transparent; border-top-color:#fff8df;
+}
+@media(max-width:590px) {
+  #hud .field-menu { gap:3px }
+  #hud #rts { padding:0 7px }
+  #hud .condition { margin-left:0; padding:5px 7px; gap:3px; font-size:10px }
+  #hud .tally { gap:2px; margin-left:2px; padding-left:4px }
+  #orderHint { font-size:11px }
+}
+@media(max-width:355px) {
+  #hud .vitals { width:154px }
+  #hud .condition { margin-top:9px }
+}
+@media(max-height:500px) {
+  #orders { padding:5px }
+  #orders div+div { margin-top:3px }
+  #orders button { height:28px }
+}

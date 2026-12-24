@@ -14,6 +14,7 @@ export class Simulation {
   constructor() {
     this.overlay = false
     this.severity = 0.55
+    this.semiSolid = false
     this.reset()
   }
 
@@ -32,6 +33,7 @@ export class Simulation {
     this.spilled = 0
     this.event = null
     this.solid = 0
+    this.softLoad = 0
     this.load = zero()
     this.cooldown = 0
     this.lastKind = null
@@ -55,7 +57,8 @@ export class Simulation {
 
   start(kind, requested, automatic = false) {
     const amount = Math.min(this.volume[kind], requested)
-    if (amount > 0 && !this.event) this.event = { kind, amount, remaining: amount, automatic }
+    if (amount > 0 && !this.event)
+      this.event = { kind, amount, remaining: amount, automatic, soft: kind === 'bowel' && this.semiSolid }
   }
 
   exert(dt, movement) {
@@ -108,7 +111,8 @@ export class Simulation {
       const pressure = movement * (0.6 + 0.4 * Math.cos(this.time * 10))
       const efficiency = (heavy ? seal : 1) * (1 - pressure * (1 - seal) * 0.45)
       // Formed material stays inside the clothing, outside the absorbent core.
-      const solid = heavy ? dose * 0.72 : 0
+      const solid = heavy ? dose * (pulse.soft ? .32 : .72) : 0
+      if (pulse.soft) this.softLoad += solid
       this.solid += solid
       const uptake = Math.min(capacity - this.retained, limit * dt, (dose - solid) * efficiency)
       this.retained += uptake

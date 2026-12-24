@@ -2,20 +2,21 @@ import * as THREE from 'three'
 
 // The emitter and the floor exchange volumes in mL. Positions and velocities
 // use metres and seconds. At lab resolution, 0.1 mL in a cell is 1 mm deep.
-const N = 224
-const AREA = N * N
+
 const G = 9.81
 const TAU = 2 * Math.PI
 const { clamp } = THREE.MathUtils
 const vec = () => new THREE.Vector3()
 
-function makePool(scene, battlefield) {
+function makePool(scene, battlefield, adventure) {
+  const N = adventure ? 560 : 224
+  const AREA = N * N
   // Keep one fixed-cost grid under the entire route from town to the fight.
   // At squad scale each cell displays a 4 cm patch across 12.5 cm of ground
   // so the shallow film is visible from above. Count real mL before scaling.
-  const pitch = battlefield ? 0.125 : 0.01
+  const pitch = battlefield || adventure ? 0.125 : 0.01
   const originZ = battlefield ? -9.5 : 0
-  const cellArea = battlefield ? 16 : 1
+  const cellArea = battlefield || adventure ? 16 : 1
   let deposited = 0
   const field = () => new Float32Array(AREA)
   const water = field(),
@@ -53,6 +54,7 @@ function makePool(scene, battlefield) {
   })
   // Keep Three's shadowing, environment reflections and tone mapping.
   // Red and green encode the two depths, blue the signed ripple height.
+  material.customProgramCacheKey = () => 'pool-' + N
   material.onBeforeCompile = (shader) => {
     shader.uniforms.poolField = { value: texture }
     shader.uniforms.poolOriginZ = { value: originZ }
@@ -394,8 +396,8 @@ function makeBatch(scene, heavy) {
   }
 }
 
-export function createRunoff(scene, { battlefield = false } = {}) {
-  const pool = makePool(scene, battlefield)
+export function createRunoff(scene, { battlefield = false, adventure = false } = {}) {
+  const pool = makePool(scene, battlefield, adventure)
   const water = makeBatch(scene, false),
     solids = makeBatch(scene, true)
   const channels = new Map()

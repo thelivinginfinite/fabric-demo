@@ -46,6 +46,12 @@ Hold F or **Attack** to chain swings. Your character turns toward a nearby enemy
 
 The RPG uses your current appearance, product, severity and fullness. Running, rolling and swinging cause exertion. Both reservoirs refill slowly during play. The fountain washes the clothing, replaces the worn product with a fresh one of the same type and clears the release measurements. It preserves fullness, time and XP. **Lab** returns to the simulator with the current garment condition. Lab playback speed and pause settings apply only in the lab. Reopening the RPG resumes the adventure until the page reloads.
 
+### Command your squad
+
+In Action RPG, press **T** or select **RTS** to switch to an overhead view. Your hero keeps her position, outfit, product, health, XP and garment state. Mira and Iris join her. Select **Squad** or an individual unit, then click or tap the ground to move or a goblin to attack. **Hold** cancels the current order. **Retreat & heal** sends selected units back to the fountain. Press **T** or select **RPG** to resume direct control. Allies leave the field and regroup at your side the next time you switch.
+
+The droplet counter shows the volume deposited on the map. Puddles persist through mode changes and fountain visits. Brief speech bubbles show fear when a warrior is hit or retreats, including during automatic battles.
+
 ## Try a test
 
 Armored is the default. Use the seven checkboxes in **Appearance** to remove or restore individual pieces. Knight pants include the attached leg plates. Disabling them reveals the athletic leggings. Choose **Appearance** (the person icon on small screens) to try Athletic, Ranger, Peasant and Armored outfits, hairstyles, hair colors and skin tones. Drag to orbit or select **Back view**. **Apply** keeps the look during this session. **Original** restores the starting options, and Escape cancels edits. The simulation pauses during preview.
@@ -54,7 +60,7 @@ Armored is the default. Use the seven checkboxes in **Appearance** to remove or 
 2. Use the eye icon to show the product and its wet core over the clothing. Choose **Run** or **Crouch** to test a change in activity. Drag to orbit or pinch to zoom. The wave button brings the camera down to the floor.
 3. Select another product to start clean at the default fullness levels. Leave the motion unchanged for a direct comparison. With **Brief** and **Stand**, the same 250 mL release fits inside the 450 mL core.
 4. Set **Severity** to control exertion-triggered releases from both reservoirs. Activity, fullness and severity determine when a release occurs. Standing prevents new automatic events. Zero severity enables manual-only testing.
-5. For a manual test, select urine or stool and adjust volume. The bowel preset holds 72% of the dose as solid material inside the clothing and routes the rest through the liquid model. Rotate to the side to inspect the fabric. Hover over the retained value for the split. **Reset** restores the initial test.
+5. For a manual test, select **Urine**, **Solid** or **Semi-solid** and adjust volume. Solid retains 72% as a localized load. Semi-solid retains 32% as a wider, flatter load. The rest goes through the fluid model. Rotate to the side or rear to compare the shape, staining and sheen. Hover over the retained value for the split. Automatic bowel releases use the last selected consistency. **Reset** restores the initial test.
 
 The number keys 1–6 select stand, walk, run, jump, crouch and swing. The steel sword stays equipped in fantasy outfits. Athletic equips it only for Swing. Space pauses or resumes, and Escape leaves focus mode. Camera controls remain active while paused.
 

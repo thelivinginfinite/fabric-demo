@@ -198,7 +198,7 @@ export async function loadWarrior(actions) {
   const model = await loadHero()
   const clips = model.animations.filter(clip =>
     ['Idle_Loop','Sprint_Loop','Sword_Attack','Sword_Idle'].includes(clip.name))
-  clips.push(actions.find(clip=>clip.name==='Interact'))
+  clips.push(...actions.filter(clip=>['Interact','Death01'].includes(clip.name)))
   return function makeWarrior() {
     const root = new THREE.Group()
     const {pose} = rigAthlete(root, model.scene, clips, true)
@@ -286,12 +286,13 @@ function rigAthlete(root, model, animations, battle = false) {
     }
     uniforms.clock.value = state.time
     uniforms.wet.value.set(state.stain.bladder, state.stain.bowel)
+    uniforms.softness.value = state.solid ? state.softLoad / state.solid : 0
     uniforms.draining.value.set(state.flow.bladder, state.flow.bowel)
 
     uniforms.overlay.value = !hero && state.overlay
     uniforms.fit.value = state.spec.fit
     uniforms.core.value.set(state.core.bladder, state.core.bowel).divideScalar(state.spec.capacity)
-    if (hero && !battle) return
+
     legs.forEach((leg) => leg.update())
     return { sources: trousers.visible ? knightSources(state) : sources(state), legs }
   }

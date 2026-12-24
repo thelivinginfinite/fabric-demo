@@ -30,6 +30,10 @@ test('solid loading moves the garment, preserves the body and resets cleanly', (
   update(state,0,0)
   assert.deepEqual(p.array,original)
   assert.deepEqual(garment.geometry.attributes.normal.array,geometry.attributes.normal.array)
+  state.solid = state.softLoad = 100
+  state.motion = 'stand'
+  update(state,1,0)
+  assert.ok(p.getZ(0) > loaded && p.getZ(0) < original[2])
 })
 
 test('garment support, inertia and pause affect the loaded surface consistently', () => {

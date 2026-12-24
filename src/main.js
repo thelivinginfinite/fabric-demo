@@ -2,6 +2,7 @@ import './style.css'
 import './appearance.css'
 import './adventure.css'
 import './battle.css'
+import './tactics.css'
 import {styles,colors,tones,look,defaults,armorPieces} from './appearance.js'
 import { asset } from './assets.js'
 import {
@@ -141,7 +142,7 @@ function buttons() {
   $('#level').textContent = percent ? percent + '%' : 'Off'
   mark('motion', sim.motion)
   mark('product', sim.product)
-  mark('fluid', fluid)
+  mark('fluid', fluid === 'bowel' && sim.semiSolid ? 'semi' : fluid)
   mark('rate', speed)
   document.body.classList.toggle('paused', paused)
   $('.status span').textContent = paused ? 'Paused' : 'Live'
@@ -171,7 +172,7 @@ function measurements() {
     setText($('#' + key + '-ml'), value + ' / ' + max + ' mL')
   }
   const sat = Math.round(sim.saturation * 100)
-  $('#retained').title = Math.round(sim.retained) + ' mL in core, ' + Math.round(sim.solid) + ' mL solid'
+  $('#retained').title = Math.round(sim.retained) + ' mL in core, ' + Math.round(sim.solid - sim.softLoad) + ' mL solid, ' + Math.round(sim.softLoad) + ' mL semi-solid'
   setText($('#percent'), sat + '%')
   const color = sat >= 95 ? '#c07123' : 'var(--teal)'
   $('#percent').style.color = color
@@ -203,6 +204,7 @@ function reset(product) {
   if (product) sim.motion = activity
   else {
     sim.severity = 0.55
+    sim.semiSolid = false
     fluid = 'bladder'
     speed = 1
     amounts.bladder = 250
@@ -250,7 +252,9 @@ for (const el of all('[data-product]'))
   }
 for (const el of all('[data-fluid]'))
   el.onclick = () => {
-    fluid = el.dataset.fluid
+    const choice = el.dataset.fluid
+    if (choice !== 'bladder') sim.semiSolid = choice === 'semi'
+    fluid = choice === 'semi' ? 'bowel' : choice
     buttons()
   }
 for (const key of Object.keys(organs)) {

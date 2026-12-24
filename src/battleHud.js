@@ -1,4 +1,5 @@
 import { Vector3 } from 'three'
+import { dialogue } from './dialogue.js'
 import { createElement, Castle, Crosshair, FlaskConical, History, Pause, Play,
   RotateCcw, Shield, Shirt, Skull, Swords, Waves, X } from 'lucide'
 import { BATTLE_LIMIT } from './battle.js'
@@ -56,6 +57,7 @@ export function createBattleHud(canvas, initial, exit, restart, resetCamera) {
   canvas.parentElement.append(hud)
   const $ = selector => hud.querySelector(selector)
   const log = $('#battleLog')
+  const speech = dialogue(hud)
   const description = canvas.getAttribute('aria-label')
   const history = []
   let battle, paused = false, speed, view
@@ -103,6 +105,7 @@ export function createBattleHud(canvas, initial, exit, restart, resetCamera) {
   }
   function start(next) {
     battle = next
+    speech.reset()
     set($('#battleNumber'), 'Battle ' + (history.length + 1))
     cards.forEach((card, i) => {
       const w = battle.warriors[i]
@@ -143,7 +146,13 @@ export function createBattleHud(canvas, initial, exit, restart, resetCamera) {
   window.addEventListener('blur', () => { if (!hud.hidden) pause(true) })
 
   const pos = new Vector3()
-  function update(camera, deposited) {
+  function update(camera, deposited, events) {
+    const now = battle.warriors[0].sim.time
+    for (const {type,target} of events) {
+      if (type === 'request') speech.speak(target, now, true)
+      else if (type === 'damage' && target.sim) speech.speak(target, now)
+    }
+    speech.update(camera, now)
     set($('#warriorCount'), battle.warriors.filter(w => w.state === 'field').length)
     set($('#goblinCount'), battle.goblins.filter(g => g.hp).length)
     set($('#battleClock'), clock(BATTLE_LIMIT - battle.time))

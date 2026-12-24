@@ -68,8 +68,9 @@ export function createPanel(garment, original, lower) {
       // Distribute the retained volume over a tapered lower pocket and
       // an upper tension zone. Widening the patch reduces its projection.
       const scale = Math.cbrt(Math.min(load,480)/100)
-      const width = (.028+.023*scale+.008*support)*(1+.65*compression)
-      const height = .031+.021*scale
+      const softness = (state.softLoad || 0) / state.solid
+      const width = (.028+.023*scale+.008*support)*(1+.65*compression)*(1+.7*softness)
+      const height = (.031+.021*scale)*(1+.35*softness)
       const depth = Math.min(.093, .000001*load/(Math.PI*width*height*.48))*(1-.25*support)
       for (const i of panel) {
         const x = rest.getX(i), y = rest.getY(i), z = rest.getZ(i)
